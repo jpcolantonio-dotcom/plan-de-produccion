@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.388</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.389</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -21055,7 +21055,7 @@ function cuRender(){
     h+=`<div style="overflow-x:auto"><table class="plan-grid"><thead><tr><th class="left">Usuario</th><th>PIN</th><th class="left">Carga asignada</th><th>Activo</th><th></th></tr></thead><tbody>`;
     cu.users.forEach(u=>{
       h+=`<tr${u.activo===false?' style="opacity:.55"':''}><td class="left" style="font-weight:600">${remEsc(u.nombre)}</td><td style="font-family:monospace">${remEsc(u.pin)}</td>
-        <td class="left" style="font-size:12px">${(u.cargas||[]).map(c=>remEsc(cuNombreCarga(c))).join('<br>')||'<span style="color:var(--red)">sin carga asignada</span>'}</td>
+        <td class="left" style="font-size:12px">${(u.cargas||[]).map(c=>remEsc(cuNombreCarga(c))).join('<br>')||'<span style="color:var(--red)">sin carga asignada</span>'}<div style="color:var(--text3);margin-top:2px">${[(u.cargas||[]).some(c=>c&&c.cargar===false)?'solo mira':'carga',(u.cargas||[]).some(c=>c&&c.ver_todo)?'ve todo':'',(u.cargas||[]).some(c=>c&&c.flexxus)?'doble click':''].filter(Boolean).join(' · ')}</div></td>
         <td>${u.activo===false?'no':'sí'}</td>
         <td style="white-space:nowrap"><button class="btn btn-sm" onclick="cuEditar('${remEsc(u.id)}')"><i class="ti ti-pencil"></i></button> <button class="btn btn-sm" onclick="cuEliminar('${remEsc(u.id)}')" title="Eliminar"><i class="ti ti-trash"></i></button></td></tr>`;
     });
@@ -21075,6 +21075,8 @@ function cuEditar(id){
   const u=cu.users.find(x=>x.id===id);
   cu.edit=u?JSON.parse(JSON.stringify(u)):{id:'',nombre:'',pin:'',cargas:[],activo:true};
   cu.edit.flexxus=(cu.edit.cargas||[]).some(c=>c&&c.flexxus);
+  cu.edit.verTodo=(cu.edit.cargas||[]).some(c=>c&&c.ver_todo);
+  cu.edit.cargar=!(cu.edit.cargas||[]).some(c=>c&&c.cargar===false);
   if(!(cu.edit.cargas||[]).length)cu.edit.cargas=[cuCargaNueva()];
   cuModal();
 }
@@ -21113,7 +21115,12 @@ function cuModal(){
       <label style="font-size:12px;color:var(--text2);width:130px">PIN (4 a 8 números)<br><input id="cu-pin" type="text" inputmode="numeric" maxlength="8" value="${remEsc(u.pin)}" style="${IN};width:100%;font-family:monospace"/></label>
       <label style="font-size:12px;color:var(--text2);display:flex;align-items:flex-end;gap:5px;padding-bottom:6px"><input type="checkbox" id="cu-activo"${u.activo!==false?' checked':''}/> Activo</label>
     </div>
-    <label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;margin:2px 0 10px;padding:8px 10px;border:.5px solid var(--border);border-radius:8px"><input type="checkbox" id="cu-flx"${u.flexxus?' checked':''} style="margin-top:2px"/><span><b>Puede marcar "pasado a Flexxus"</b><br><span style="color:var(--text2)">En la app de carga, con doble toque sobre un producto lo pone en verde (= ya está cargado en Flexxus). Otro doble toque lo desmarca. Lo ven todos los que cargan.</span></span></label>
+    <div style="font-size:13px;font-weight:600;margin-bottom:4px">Qué puede hacer en la app de carga</div>
+    <div style="display:grid;gap:6px;margin-bottom:12px">
+      <label style="display:flex;gap:7px;align-items:flex-start;font-size:12.5px;padding:7px 10px;border:.5px solid var(--border);border-radius:8px"><input type="checkbox" id="cu-vt"${u.verTodo?' checked':''} style="margin-top:2px"/><span><b>Ver todo</b><br><span style="color:var(--text2)">Además de su carga, ve todas las áreas y empresas (producción cargada y plan), en solo lectura.</span></span></label>
+      <label style="display:flex;gap:7px;align-items:flex-start;font-size:12.5px;padding:7px 10px;border:.5px solid var(--border);border-radius:8px"><input type="checkbox" id="cu-car"${u.cargar!==false?' checked':''} style="margin-top:2px"/><span><b>Cargar</b><br><span style="color:var(--text2)">Puede cargar cantidades, tiempos y desperdicio en lo que tiene asignado. Sin esto, solo mira.</span></span></label>
+      <label style="display:flex;gap:7px;align-items:flex-start;font-size:12.5px;padding:7px 10px;border:.5px solid var(--border);border-radius:8px"><input type="checkbox" id="cu-flx"${u.flexxus?' checked':''} style="margin-top:2px"/><span><b>Doble click</b> (pasado a Flexxus)<br><span style="color:var(--text2)">Con doble toque sobre un producto lo pone en verde = ya está en Flexxus. Otro doble toque lo desmarca. Lo ven todos.</span></span></label>
+    </div>
     <div style="font-size:13px;font-weight:600;margin-bottom:4px">Qué carga</div>
     ${cargas}
     <button class="btn btn-sm" onclick="cuAgregarCarga()"><i class="ti ti-plus"></i> Agregar otra carga</button>
@@ -21124,8 +21131,8 @@ function cuModal(){
 function cuLeerCampos(){
   const u=cu.edit;if(!u)return;
   const n=document.getElementById('cu-nombre'),p=document.getElementById('cu-pin'),a=document.getElementById('cu-activo');
-  const fx=document.getElementById('cu-flx');
-  if(n)u.nombre=n.value;if(p)u.pin=p.value;if(a)u.activo=a.checked;if(fx)u.flexxus=fx.checked;
+  const fx=document.getElementById('cu-flx'),vt=document.getElementById('cu-vt'),car=document.getElementById('cu-car');
+  if(n)u.nombre=n.value;if(p)u.pin=p.value;if(a)u.activo=a.checked;if(fx)u.flexxus=fx.checked;if(vt)u.verTodo=vt.checked;if(car)u.cargar=car.checked;
 }
 function cuSetCarga(i,campo,val){
   cuLeerCampos();const c=cu.edit.cargas[i];c[campo]=val;
@@ -21151,7 +21158,7 @@ async function cuGuardar(){
   if(!cargas.length){er.textContent='Elegí al menos una carga (empresa y área).';return;}
   if(cargas.some(c=>c.modo==='elegir'&&!(c.productos||[]).length)){er.textContent='En "Elegir productos" tildá al menos uno.';return;}
   const id=u.id||('u'+Date.now().toString(36));
-  const body={id,nombre,pin,cargas:cargas.map(c=>({empresa_id:c.empresa_id,area_id:c.area_id,area:c.area,modo:c.modo||'todos',productos:c.modo==='elegir'?(c.productos||[]):[],flexxus:!!u.flexxus})),activo:u.activo!==false};
+  const body={id,nombre,pin,cargas:cargas.map(c=>({empresa_id:c.empresa_id,area_id:c.area_id,area:c.area,modo:c.modo||'todos',productos:c.modo==='elegir'?(c.productos||[]):[],flexxus:!!u.flexxus,ver_todo:!!u.verTodo,cargar:u.cargar!==false})),activo:u.activo!==false};
   try{
     const r=await fetch(`${SB}/rest/v1/carga_usuarios?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(body)});
     if(!r.ok)throw new Error(await r.text());
