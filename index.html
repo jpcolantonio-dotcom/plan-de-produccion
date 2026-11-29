@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.386</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.388</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -3010,6 +3010,9 @@ let simProdFilas=[{prodId:'',cantidad:'',maq:'m1'}];
 // salvo el primero (mismo criterio que Por día). Todo se guarda en el mismo jsonb sim_producto_estado
 // (datos.maquinas + filas[].maq) -- no hace falta SQL nuevo.
 let simProdMaquinas=[{id:'m1',nombre:'Máquina 1',inicio:'08:00',cambio:0}];
+// v4.387: mientras UN solo equipo está trabajando (los otros todavía no entraron) el cambio de variedad es corto
+// (por defecto 1 min); cuando entra otro equipo, el cambio pasa al estándar (el del equipo / el de cada fila).
+let simProdCambioSolo=1;
 function simProdHHMMaMin(s){
   const m=/^(\d{1,2}):(\d{2})/.exec(String(s||''));
   return m?(Math.min(23,+m[1])*60+Math.min(59,+m[2])):480;
@@ -3028,13 +3031,29 @@ function simProdCambioFila(f,cambioMaq){
   const n=parseInt(f.cambio,10);
   return isNaN(n)?cambioMaq:Math.max(0,n);
 }
-function simProdPlanMaquina(items,inicioMin,cambioMin){
+// ctx (opcional) = {solo:min, otros:[hora de inicio (min) de los OTROS equipos que tienen productos]}.
+// Un cambio que arranca a la hora t es "solo" si ningún otro equipo ya entró (inicio<=t) y todavía falta que entre alguno (inicio>t).
+function simProdCtxMap(lista,solo){
+  const out={};
+  lista.forEach(x=>{out[x.id]={solo:solo,otros:lista.filter(y=>y.id!==x.id&&y.n>0).map(y=>y.inicioMin)};});
+  return out;
+}
+function simProdCambioSoloEn(ctx,t){
+  if(!ctx||ctx.solo==null||!ctx.otros||!ctx.otros.length)return false;
+  return ctx.otros.filter(i=>i<=t).length===0&&ctx.otros.some(i=>i>t);
+}
+function simProdPlanMaquina(items,inicioMin,cambioMin,ctx){
   let cursor=inicioMin,primero=true,totalProd=0,totalCamb=0;
   const out=items.map(it=>{
     if(!it.r||it.r.estado!=='ok')return{...it,ini:null,fin:null};
-    if(!primero){const c=simProdCambioFila(it.f,cambioMin);cursor+=c;totalCamb+=c;}
+    let camb=0,cambSolo=false;
+    if(!primero){
+      if(simProdCambioSoloEn(ctx,cursor)){camb=Math.max(0,ctx.solo);cambSolo=true;}
+      else camb=simProdCambioFila(it.f,cambioMin);
+      cursor+=camb;totalCamb+=camb;
+    }
     const ini=cursor;cursor+=it.r.durMin;totalProd+=it.r.durMin;primero=false;
-    return{...it,ini,fin:cursor};
+    return{...it,ini,fin:cursor,camb,cambSolo};
   });
   return{items:out,totalProd,totalCamb,total:totalProd+totalCamb,iniMin:inicioMin,finMin:inicioMin+totalProd+totalCamb,nProd:out.filter(x=>x.ini!=null).length};
 }
@@ -3100,6 +3119,7 @@ async function simProdCargarEstado(){
       simProdMaquinas=d.maquinas.map((m,i)=>({id:String(m.id||('m'+(i+1))),nombre:String(m.nombre||('Máquina '+(i+1))),inicio:/^\d{1,2}:\d{2}/.test(m.inicio||'')?m.inicio:'08:00',cambio:Math.max(0,parseInt(m.cambio,10)||0)}));
     }
     simProdFilas.forEach(f=>{f.maq=simProdMaqDeFila(f);});
+    if(d.cambioSolo!=null&&!isNaN(parseInt(d.cambioSolo,10)))simProdCambioSolo=Math.max(0,parseInt(d.cambioSolo,10));
     if(d.empresa)simProdEmpresa=d.empresa;
     if(d.area)simProdAreaF=d.area;
     simProdPuedeGuardar=true;
@@ -3114,7 +3134,7 @@ function simProdGuardarDebounced(){
   clearTimeout(simProdGuardarTimer);
   simProdGuardarTimer=setTimeout(async()=>{
     try{
-      const datos={filas:simProdFilas.map(f=>({prodId:f.prodId||'',cantidad:f.cantidad===''?'':(parseFloat(f.cantidad)||0),maq:simProdMaqDeFila(f),hecho:simProdEstadoMarca(f.hecho),cambio:(f.cambio===''||f.cambio==null)?'':Math.max(0,parseInt(f.cambio,10)||0)})),maquinas:simProdMaquinas.map(m=>({id:m.id,nombre:m.nombre,inicio:m.inicio,cambio:m.cambio})),empresa:simProdEmpresa,area:simProdAreaF};
+      const datos={filas:simProdFilas.map(f=>({prodId:f.prodId||'',cantidad:f.cantidad===''?'':(parseFloat(f.cantidad)||0),maq:simProdMaqDeFila(f),hecho:simProdEstadoMarca(f.hecho),cambio:(f.cambio===''||f.cambio==null)?'':Math.max(0,parseInt(f.cambio,10)||0)})),maquinas:simProdMaquinas.map(m=>({id:m.id,nombre:m.nombre,inicio:m.inicio,cambio:m.cambio})),cambioSolo:simProdCambioSolo,empresa:simProdEmpresa,area:simProdAreaF};
       const res=await fetch(`${SB}/rest/v1/sim_producto_estado?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:'default',datos,updated_at:new Date().toISOString()})});
       if(!res.ok)throw new Error(await res.text());
       simProdMsg('Guardado ✓');
@@ -3232,6 +3252,10 @@ function simProdSetCambioFila(idx,val){
   f.cambio=t===''?'':Math.max(0,parseInt(t,10)||0);
   renderSimPorProducto();
 }
+function simProdSetSolo(val){
+  simProdCambioSolo=Math.max(0,parseInt(val,10)||0);
+  renderSimPorProducto();
+}
 function simProdSetMaqCambio(mi,val){
   if(!simProdMaquinas[mi])return;
   simProdMaquinas[mi].cambio=Math.max(0,parseInt(val,10)||0);
@@ -3343,9 +3367,10 @@ function renderSimPorProducto(){
   const INP='padding:4px 6px;font-size:12px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text)';
   let totalMinGeneral=0,filasValidas=0,totalCantidad=0,totalCambiosGral=0,finGeneral=null;
   const filasOcultas=simProdFilas.filter(f=>{const p=f.prodId?st.Pr.find(x=>x.id===f.prodId):null;return !simProdFilaVisible(p,simProdEmpresa,simProdAreaF);}).length;
+  const ctxMapR=simProdCtxMap(simProdMaquinas.map(m=>({id:m.id,inicioMin:simProdHHMMaMin(m.inicio),n:simProdItemsDeMaquina(m.id).filter(x=>x.r&&x.r.estado==='ok').length})),simProdCambioSolo);
   const cards=simProdMaquinas.map((m,mi)=>{
     const items=simProdItemsDeMaquina(m.id);
-    const plan=simProdPlanMaquina(items,simProdHHMMaMin(m.inicio),m.cambio);
+    const plan=simProdPlanMaquina(items,simProdHHMMaMin(m.inicio),m.cambio,ctxMapR[m.id]);
     totalMinGeneral+=plan.totalProd;filasValidas+=plan.nProd;totalCambiosGral+=plan.totalCamb;
     items.forEach(it=>{if(it.p)totalCantidad+=it.r.cantidad;});
     if(plan.nProd&&(finGeneral==null||plan.finMin>finGeneral))finGeneral=plan.finMin;
@@ -3379,7 +3404,7 @@ function renderSimPorProducto(){
       const prodCell=p
         ?`<div style="display:flex;align-items:flex-start;gap:5px"><div style="min-width:0;flex:1"><div style="font-weight:600;font-size:12.5px;line-height:1.25;word-break:break-word" title="${remEsc(p.nombre).replace(/"/g,'&quot;')}"><span class="sp-ck">✓ </span><span class="sp-ck2">● </span>${remEsc(simProdAlias(p))}</div><div style="font-size:11px;color:var(--text2);margin-top:1px">${sub}</div></div><button class="btn btn-xs" style="flex:none" onclick="simProdCambiarProducto(${idx})" title="Cambiar producto"><i class="ti ti-edit"></i></button></div>`
         :prodCellHtml;
-      const cambioCell=pos===primerOk?'<span style="color:var(--text3);font-size:11px" title="El primero no lleva cambio previo">sin cambio</span>':`<span style="font-size:11px;color:var(--text3)">Cambio</span><input type="number" min="0" value="${(f.cambio===''||f.cambio==null)?'':f.cambio}" placeholder="${m.cambio}" onchange="simProdSetCambioFila(${idx},this.value)" onkeydown="if(event.key==='Enter')this.blur()" title="Cambio previo a este producto (min). Vacío = el general de la máquina (${m.cambio} min)" style="padding:4px 5px;font-size:12px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);width:44px;text-align:center${(f.cambio===''||f.cambio==null)?'':';border-color:var(--amber);color:var(--amber);font-weight:700'}"/>`;
+      const cambioCell=pos===primerOk?'<span style="color:var(--text3);font-size:11px" title="El primero no lleva cambio previo">sin cambio</span>':`<span style="font-size:11px;color:var(--text3)">Cambio</span><input type="number" min="0" value="${(f.cambio===''||f.cambio==null)?'':f.cambio}" placeholder="${m.cambio}" onchange="simProdSetCambioFila(${idx},this.value)" onkeydown="if(event.key==='Enter')this.blur()" title="Cambio previo a este producto (min). Vacío = el general de la máquina (${m.cambio} min)${it.cambSolo?'. Ahora cuenta '+it.camb+' min porque todavía trabaja un solo equipo':''}" style="padding:4px 5px;font-size:12px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);width:44px;text-align:center${(f.cambio===''||f.cambio==null)?'':';border-color:var(--amber);color:var(--amber);font-weight:700'}"/>`;
       const selMaqC=nMaq>1?`<select onchange="simProdSetMaqFila(${idx},this.value)" title="Pasar a otra máquina" style="padding:4px 5px;font-size:12px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);width:88px">${simProdMaquinas.map(x=>`<option value="${x.id}"${x.id===m.id?' selected':''}>${remEsc(x.nombre)}</option>`).join('')}</select>`:'';
       return`<div class="sp-row${simProdEstadoMarca(f.hecho)===1?' sp-hecho':(simProdEstadoMarca(f.hecho)===2?' sp-naranja':'')}" onclick="simProdToggleHecho(event,${idx})">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -3427,6 +3452,7 @@ function renderSimPorProducto(){
   el.innerHTML=`<div class="simprod-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cards}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm" onclick="simProdAgregarMaquina()"><i class="ti ti-plus"></i> Agregar máquina</button>
+      ${nMaq>1?`<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)" title="Mientras trabaja un solo equipo (antes de que entre el siguiente) el cambio de variedad dura esto; cuando entra otro equipo pasa al cambio estándar de cada equipo.">Cambio con un solo equipo trabajando: <input type="number" min="0" value="${simProdCambioSolo}" onchange="simProdSetSolo(this.value)" onkeydown="if(event.key==='Enter')this.blur()" style="${INP};width:52px"/> min</span>`:''}
       <button class="btn btn-sm" id="simprodDesmarcar" onclick="simProdDesmarcarTodos()" style="${nHechas?'':'display:none'}">Quitar marcas</button>
       <span id="simprodHechosTxt" style="font-size:12px;color:var(--green);font-weight:600">${simProdContadorHtml()}</span></div>
       <div style="font-size:13px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">
@@ -3442,9 +3468,10 @@ function renderSimPorProducto(){
 
 function imprimirSimPorProducto(){
   if(!simProdHist)return;
+  const itemsImp={};simProdMaquinas.forEach(m=>{itemsImp[m.id]=simProdItemsDeMaquina(m.id).filter(x=>x.p&&x.r.estado!=='incompleta');});
+  const ctxMapI=simProdCtxMap(simProdMaquinas.map(m=>({id:m.id,inicioMin:simProdHHMMaMin(m.inicio),n:itemsImp[m.id].filter(x=>x.r.estado==='ok').length})),simProdCambioSolo);
   const maqs=simProdMaquinas.map(m=>{
-    const items=simProdItemsDeMaquina(m.id).filter(x=>x.p&&x.r.estado!=='incompleta');
-    return{m,plan:simProdPlanMaquina(items,simProdHHMMaMin(m.inicio),m.cambio)};
+    return{m,plan:simProdPlanMaquina(itemsImp[m.id],simProdHHMMaMin(m.inicio),m.cambio,ctxMapI[m.id])};
   }).filter(x=>x.plan.items.length);
   if(!maqs.length)return;
   const todos=maqs.flatMap(x=>x.plan.items);
@@ -3459,7 +3486,7 @@ function imprimirSimPorProducto(){
     const filasHtml=plan.items.map((it,pos)=>{
       const {p,r,f}=it;
       const uph=r.estado==='ok'?`${Math.round(r.udsHora).toLocaleString('es-AR')} uds/h · ${simProdFmtDur(r.durMin)}`:(r.estado==='sin-historico'?'Sin rendimiento histórico':'');
-      const camb=(it.ini!=null&&pos!==primerOk)?simProdCambioFila(f,m.cambio):0;
+      const camb=(it.ini!=null&&pos!==primerOk)?(it.camb||0):0;
       const cambTxt=camb>0?` · cambio ${camb}'`:'';
       const mk=f?simProdEstadoMarca(f.hecho):0;
       return`<div class="r${mk===1?' h':(mk===2?' o':'')}"><div class="a"><b>${mk===1?'✓ ':(mk===2?'● ':'')}${remEsc(simProdAlias(p))}</b><span class="s">${uph}${cambTxt}</span></div><div class="q">${r.cantidad.toLocaleString('es-AR')}</div><div class="t">${it.ini!=null?minToHHMM(it.ini):'—'}<i>→</i>${it.fin!=null?minToHHMM(it.fin):'—'}</div></div>`;
@@ -3527,14 +3554,14 @@ function imprimirSimPorProducto(){
 // SQL nuevo. Este día se toma del plan de producción (o de la producción real, a elección) y cada
 // variedad cae en su equipo, en ese orden. Las variedades del día que no están en el orden guardado
 // quedan aparte, con un selector para asignarlas a un equipo (se agregan al final del orden).
-let simEq={fecha:'',fuente:'plan',empresa:'all',ov:{},dia:[],maqs:[],sin:[],cargado:false,aviso:''};
+let simEq={solo:'',fecha:'',fuente:'plan',empresa:'all',ov:{},dia:[],maqs:[],sin:[],cargado:false,aviso:''};
 
 // <simeq-puro>
 function simEqEsRellenos(p){const a=st.A.find(x=>x.id===p.area_id);return !!a&&normTxt(a.nombre)==='RELLENOS';}
 // Arma, para el día, la secuencia de cada equipo en el orden establecido. `dia`=[{p,cantidad}],
 // `filas`=simProdFilas (orden global), `maquinas`=simProdMaquinas, `ov`={maqId:{inicio,cambio}} (ajuste solo
 // para esta simulación).
-function simEqArmar(dia,filas,maquinas,hist,ov){
+function simEqArmar(dia,filas,maquinas,hist,ov,solo){
   ov=ov||{};
   const idx={};filas.forEach((f,i)=>{if(f.prodId&&idx[f.prodId]==null)idx[f.prodId]=i;});
   const maqDe=pid=>{const f=filas[idx[pid]];return maquinas.some(m=>m.id===f.maq)?f.maq:maquinas[0].id;};
@@ -3545,14 +3572,16 @@ function simEqArmar(dia,filas,maquinas,hist,ov){
     if(idx[d.p.id]!=null){const mid=maqDe(d.p.id);(asign[mid]=asign[mid]||[]).push(d);}
     else if(areasConocidas.has(d.p.area_id)&&!simEqEsRellenos(d.p))sin.push(d);
   });
-  const maqs=maquinas.map(m=>{
+  const pre=maquinas.map(m=>{
     const items=(asign[m.id]||[]).slice().sort((a,b)=>idx[a.p.id]-idx[b.p.id])
       .map(d=>({p:d.p,f:filas[idx[d.p.id]],r:simProdCalcularFila(d.p,d.cantidad,hist)}));
     const o=ov[m.id]||{};
     const inicio=/^\d{1,2}:\d{2}/.test(o.inicio||'')?o.inicio:m.inicio;
     const cambio=(o.cambio!==undefined&&o.cambio!=='')?Math.max(0,parseInt(o.cambio,10)||0):m.cambio;
-    return{m,inicio,cambio,plan:simProdPlanMaquina(items,simProdHHMMaMin(inicio),cambio)};
+    return{m,items,inicio,cambio};
   });
+  const ctxMapE=simProdCtxMap(pre.map(x=>({id:x.m.id,inicioMin:simProdHHMMaMin(x.inicio),n:x.items.filter(i=>i.r&&i.r.estado==='ok').length})),(solo==null?1:solo));
+  const maqs=pre.map(({m,items,inicio,cambio})=>({m,inicio,cambio,plan:simProdPlanMaquina(items,simProdHHMMaMin(inicio),cambio,ctxMapE[m.id])}));
   sin.sort((a,b)=>simProdArea(a.p).localeCompare(simProdArea(b.p))||a.p.nombre.localeCompare(b.p.nombre));
   return{maqs,sin};
 }
@@ -3676,9 +3705,10 @@ async function simEqCargar(){
   simEqRender();
 }
 function simEqRecalcular(){
-  const r=simEqArmar(simEq.dia,simProdFilas,simProdMaquinas,simProdHist||{},simEq.ov);
+  const r=simEqArmar(simEq.dia,simProdFilas,simProdMaquinas,simProdHist||{},simEq.ov,simEq.solo===''||simEq.solo==null?simProdCambioSolo:Math.max(0,parseInt(simEq.solo,10)||0));
   simEq.maqs=r.maqs;simEq.sin=r.sin;
 }
+function simEqSetSolo(v){simEq.solo=String(v).trim()===''?'':v;simEqRender();}
 function simEqOv(maqId,campo,v){
   if(!simEq.ov[maqId])simEq.ov[maqId]={};
   simEq.ov[maqId][campo]=v;
@@ -3708,6 +3738,7 @@ function simEqRender(){
   if(btn1)btn1.disabled=!maqs.length;if(btn2)btn2.disabled=!maqs.length;
   const INP='padding:4px 6px;font-size:12px;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text)';
   let h='';
+  if(simProdMaquinas.length>1)h+=`<div style="font-size:12px;color:var(--text2);margin-bottom:8px" title="Antes de que entre el siguiente equipo, el equipo que ya trabaja hace el cambio de variedad en este tiempo; cuando entra otro equipo, pasa al cambio de cada equipo.">Cambio de variedad con un solo equipo trabajando <input type="number" min="0" max="240" value="${simEq.solo===''||simEq.solo==null?simProdCambioSolo:simEq.solo}" onchange="simEqSetSolo(this.value)" style="${INP};width:56px"> min <span style="color:var(--text3)">(guardado en “Por producto”: ${simProdCambioSolo} min)</span></div>`;
   maqs.forEach(({m,inicio,cambio,plan})=>{
     h+=`<div class="grid-card" style="margin-bottom:12px"><div style="padding:10px 14px;border-bottom:.5px solid var(--border);display:flex;gap:12px;flex-wrap:wrap;align-items:center">
       <div style="font-size:14px;font-weight:700">${remEsc(m.nombre)}</div>
@@ -21034,7 +21065,7 @@ function cuRender(){
     h+=`<div style="font-size:14px;font-weight:600;margin:18px 0 6px">Últimas cargas</div><div style="overflow-x:auto"><table class="plan-grid"><thead><tr><th class="left">Cuándo</th><th class="left">Usuario</th><th class="left">Producto</th><th>Antes</th><th>Ahora</th></tr></thead><tbody>`;
     cu.regs.forEach(r=>{
       const d=new Date(r.created_at);
-      h+=`<tr><td class="left" style="font-size:12px;white-space:nowrap">${d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</td><td class="left">${remEsc(r.usuario||'')}</td><td class="left" style="font-size:12px">${remEsc(r.producto||'')} <span style="color:var(--text3)">· ${remEsc(r.area||'')}</span></td><td>${r.anterior==null?'':fmt(r.anterior)}</td><td style="font-weight:600">${fmt(r.cantidad)}</td></tr>`;
+      h+=`<tr><td class="left" style="font-size:12px;white-space:nowrap">${d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</td><td class="left">${remEsc(r.usuario||'')}</td><td class="left" style="font-size:12px">${remEsc(r.producto||'')} <span style="color:var(--text3)">· ${remEsc(r.area||'')}</span></td>${r.clave==='FLEXXUS'?`<td colspan="2" style="font-size:12px;font-weight:600;color:${Number(r.cantidad)===1?'var(--green,#1f9d6b)':'var(--text2)'}">${Number(r.cantidad)===1?'✓ Pasado a Flexxus':'↩ Quitado de Flexxus'}</td>`:`<td>${r.anterior==null?'':fmt(r.anterior)}</td><td style="font-weight:600">${fmt(r.cantidad)}</td>`}</tr>`;
     });
     h+='</tbody></table></div>';
   }
@@ -21043,6 +21074,7 @@ function cuRender(){
 function cuEditar(id){
   const u=cu.users.find(x=>x.id===id);
   cu.edit=u?JSON.parse(JSON.stringify(u)):{id:'',nombre:'',pin:'',cargas:[],activo:true};
+  cu.edit.flexxus=(cu.edit.cargas||[]).some(c=>c&&c.flexxus);
   if(!(cu.edit.cargas||[]).length)cu.edit.cargas=[cuCargaNueva()];
   cuModal();
 }
@@ -21081,6 +21113,7 @@ function cuModal(){
       <label style="font-size:12px;color:var(--text2);width:130px">PIN (4 a 8 números)<br><input id="cu-pin" type="text" inputmode="numeric" maxlength="8" value="${remEsc(u.pin)}" style="${IN};width:100%;font-family:monospace"/></label>
       <label style="font-size:12px;color:var(--text2);display:flex;align-items:flex-end;gap:5px;padding-bottom:6px"><input type="checkbox" id="cu-activo"${u.activo!==false?' checked':''}/> Activo</label>
     </div>
+    <label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;margin:2px 0 10px;padding:8px 10px;border:.5px solid var(--border);border-radius:8px"><input type="checkbox" id="cu-flx"${u.flexxus?' checked':''} style="margin-top:2px"/><span><b>Puede marcar "pasado a Flexxus"</b><br><span style="color:var(--text2)">En la app de carga, con doble toque sobre un producto lo pone en verde (= ya está cargado en Flexxus). Otro doble toque lo desmarca. Lo ven todos los que cargan.</span></span></label>
     <div style="font-size:13px;font-weight:600;margin-bottom:4px">Qué carga</div>
     ${cargas}
     <button class="btn btn-sm" onclick="cuAgregarCarga()"><i class="ti ti-plus"></i> Agregar otra carga</button>
@@ -21091,7 +21124,8 @@ function cuModal(){
 function cuLeerCampos(){
   const u=cu.edit;if(!u)return;
   const n=document.getElementById('cu-nombre'),p=document.getElementById('cu-pin'),a=document.getElementById('cu-activo');
-  if(n)u.nombre=n.value;if(p)u.pin=p.value;if(a)u.activo=a.checked;
+  const fx=document.getElementById('cu-flx');
+  if(n)u.nombre=n.value;if(p)u.pin=p.value;if(a)u.activo=a.checked;if(fx)u.flexxus=fx.checked;
 }
 function cuSetCarga(i,campo,val){
   cuLeerCampos();const c=cu.edit.cargas[i];c[campo]=val;
@@ -21117,7 +21151,7 @@ async function cuGuardar(){
   if(!cargas.length){er.textContent='Elegí al menos una carga (empresa y área).';return;}
   if(cargas.some(c=>c.modo==='elegir'&&!(c.productos||[]).length)){er.textContent='En "Elegir productos" tildá al menos uno.';return;}
   const id=u.id||('u'+Date.now().toString(36));
-  const body={id,nombre,pin,cargas:cargas.map(c=>({empresa_id:c.empresa_id,area_id:c.area_id,area:c.area,modo:c.modo||'todos',productos:c.modo==='elegir'?(c.productos||[]):[]})),activo:u.activo!==false};
+  const body={id,nombre,pin,cargas:cargas.map(c=>({empresa_id:c.empresa_id,area_id:c.area_id,area:c.area,modo:c.modo||'todos',productos:c.modo==='elegir'?(c.productos||[]):[],flexxus:!!u.flexxus})),activo:u.activo!==false};
   try{
     const r=await fetch(`${SB}/rest/v1/carga_usuarios?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(body)});
     if(!r.ok)throw new Error(await r.text());
