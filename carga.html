@@ -89,6 +89,7 @@ table.sm .hoy{background:var(--warn-bg);font-weight:700}
 table.sm tr.ar td{background:var(--bg);font-weight:700;font-size:12px;text-transform:uppercase;color:var(--text2);text-align:left}
 .row.flx{background:var(--ok-bg);border-color:var(--ok)}
 .row.flx .n b::after{content:' ✓ Flexxus';color:var(--ok);font-size:12px;font-weight:700}
+.ro-val{min-width:70px;text-align:right;font-weight:700;font-size:19px;padding:0 6px}
 .btn.tiempos{border:2px solid var(--accent);background:transparent;color:var(--text);padding:10px 12px;border-radius:12px;font-weight:700;font-size:15px;white-space:nowrap}
 .btn.tiempos.has{border-color:var(--ok)}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:flex-end;justify-content:center}
@@ -122,6 +123,25 @@ const semanaDe=s=>{const d=parseYmd(s);d.setDate(d.getDate()-((d.getDay()+6)%7))
 const diaIdx=s=>(parseYmd(s).getDay()+6)%7;
 const sumaDias=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
 const fmtN=n=>(Math.round(n*1000)/1000).toLocaleString('es-AR');
+/* Cargas efectivas = las asignadas + (si tiene "ver todo") el resto de las áreas en solo lectura.
+   Banderas por usuario (guardadas en cada carga desde SOPE): cargar (false = solo mira), ver_todo, flexxus. */
+function cargasEf(){
+  const base=(S.user&&S.user.cargas)||[];
+  const puede=!base.some(c=>c&&c.cargar===false);
+  const out=base.map(c=>({...c,soloVer:!puede}));
+  if(base.some(c=>c&&c.ver_todo)&&S.cat){
+    const tengo=new Set(base.map(c=>c.empresa_id+'||'+c.area_id));
+    const emp=S.cat.emp||[];
+    S.cat.areas.slice().sort((a,b)=>{
+      const ea=(emp.find(e=>e.id===a.empresa_id)||{}).nombre||'',eb=(emp.find(e=>e.id===b.empresa_id)||{}).nombre||'';
+      return ea.localeCompare(eb,'es')||String(a.nombre).localeCompare(String(b.nombre),'es',{numeric:true});
+    }).forEach(a=>{
+      if(tengo.has(a.empresa_id+'||'+a.id))return;
+      out.push({empresa_id:a.empresa_id,area_id:a.id,area:a.nombre,modo:'todos',productos:[],soloVer:true,extra:true});
+    });
+  }
+  return out;
+}
 const MODOS={todos:'',caliente:'🔥 caliente',frio:'❄️ frío',elegir:''};
 
 async function api(t,q=''){const r=await fetch(`${SB}/rest/v1/${t}?${q}`,{headers:H});if(!r.ok)throw new Error(await r.text());return r.json();}
@@ -237,7 +257,7 @@ async function recargar(mostrar){
     });
     S.rend=rend||[];
     S.dirty={};
-    if(S.idx>=S.user.cargas.length)S.idx=0;
+    if(S.idx>=cargasEf().length)S.idx=0;
     armarFilas();render();
   }catch(e){
     $('app').innerHTML=cabecera()+`<div class="wrap" style="padding-top:20px"><div class="alert err">No pude cargar los datos: ${esc(String(e.message||e).slice(0,200))}</div><br><button class="btn big" onclick="recargar(true)">Reintentar</button></div>`;
@@ -272,7 +292,7 @@ function realArr(re,r,oi){
   return out;
 }
 function armarFilas(){
-  const c=S.user.cargas[S.idx],di=diaIdx(S.fecha);
+  const c=cargasEf()[S.idx],di=diaIdx(S.fecha);
   const {areas,prods}=S.cat;
   const area=areas.find(a=>a.id===c.area_id)||areas.find(a=>a.empresa_id===c.empresa_id&&norm(a.nombre)===norm(c.area));
   const areaNom=area?area.nombre:c.area;
@@ -318,18 +338,19 @@ function armarFilas(){
 }
 function etiquetaCarga(c){
   const e=S.cat.emp.find(x=>x.id===c.empresa_id);
-  return `${e?e.nombre+' · ':''}${c.area}${MODOS[c.modo]?' · '+MODOS[c.modo]:''}`;
+  return `${c.soloVer?'👁 ':''}${e?e.nombre+' · ':''}${c.area}${MODOS[c.modo]?' · '+MODOS[c.modo]:''}`;
 }
 function render(){
   const f=S.fecha,esHoy=f===hoy();
   const fechaTxt=parseYmd(f).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
-  const cargas=S.user.cargas;
+  const cargas=cargasEf();const ro=!!(cargas[S.idx]&&cargas[S.idx].soloVer);
   let h=cabecera()+`<div class="wrap">`;
   h+=`<div class="bar"><button class="nav" onclick="cambiarDia(-1)">‹</button><div class="fecha">${esc(fechaTxt)}${esHoy?' · hoy':''}</div><button class="nav" onclick="cambiarDia(1)">›</button><input type="date" value="${f}" onchange="irFecha(this.value)"></div>`;
   if(cargas.length>1)h+=`<div class="chips">${cargas.map((c,i)=>`<button class="chip${i===S.idx?' on':''}" onclick="cambiarCarga(${i})">${esc(etiquetaCarga(c))}</button>`).join('')}</div>`;
   else h+=`<div class="muted" style="margin-bottom:10px">${esc(etiquetaCarga(cargas[0]))}</div>`;
   h+=`<div class="tabs"><button class="${S.vista==='cargar'?'on':''}" onclick="cambiarVista('cargar')">Cargar</button><button class="${S.vista==='plan'?'on':''}" onclick="cambiarVista('plan')">Plan</button></div>`;
   if(S.vista==='plan'){h+=planHtml()+`</div>`;$('app').innerHTML=h;return;}
+  if(ro)h+=`<div class="alert warn" style="margin-bottom:10px">👁 Solo lectura: acá podés ver lo cargado${puedeFlexxus()?' y marcar Flexxus con doble toque':''}, pero no cargar.</div>`;
   if(!S.filas.length)h+=`<div class="alert warn">No hay productos para esta carga${cargas[S.idx].modo==='caliente'||cargas[S.idx].modo==='frio'?' (revisá que los productos tengan cargado si son calientes o fríos en SOPE, o pedí que te asignen productos puntuales)':''}.</div>`;
   h+=`<div class="list">`;
   S.filas.forEach((r,i)=>{
@@ -343,14 +364,15 @@ function render(){
       const totDesp=r.procs.reduce((a,x)=>a+(Number(x.desperdicio)||0),0);
       h+=`<div class="card row${r.actual>0?' has':''}${fx?' flx':''}" id="row-${i}" data-i="${i}">
         <div class="n"><b>⏱ ${esc(r.alias)}</b><span>${planTxt}${r.actual>0?'Cargado: '+fmtN(r.actual):'Sin carga'}${r.procs.length?' · '+r.procs.length+' proceso'+(r.procs.length>1?'s':''):''}${totDesp>0?' · desp. '+fmtN(totDesp):''}${fxTxt}</span></div>
-        <button class="btn tiempos${r.procs.length?' has':''}" onclick="abrirTiempos(${i})">⏱ ${r.procs.length?'Ver / editar':'Cargar'}</button></div>`;
+        <button class="btn tiempos${r.procs.length?' has':''}" onclick="abrirTiempos(${i})">⏱ ${ro?'Ver':(r.procs.length?'Ver / editar':'Cargar')}</button></div>`;
       return;
     }
     h+=`<div class="card row${r.actual>0?' has':''}${fx?' flx':''}" id="row-${i}" data-i="${i}">
       <div class="n"><b>${esc(r.alias)}</b><span>${planTxt}${r.actual>0?'Cargado: '+fmtN(r.actual):'Sin carga'}</span>${q&&r.actual>0?`<span class="quien"> · ${esc(q.usuario)} ${hora}</span>`:''}${fxTxt?`<span>${fxTxt}</span>`:''}</div>
-      <input id="in-${i}" type="text" inputmode="decimal" autocomplete="off" placeholder="--" value="${r.actual>0?r.actual:''}" oninput="editar(${i},this.value)" onfocus="this.select()">
+      ${ro?`<div class="ro-val">${r.actual>0?fmtN(r.actual):'--'}</div>`:`<input id="in-${i}" type="text" inputmode="decimal" autocomplete="off" placeholder="--" value="${r.actual>0?r.actual:''}" oninput="editar(${i},this.value)" onfocus="this.select()">`}
       <div class="u">${esc(r.unidad)}</div></div>`;
   });
+  if(ro){h+=`</div></div>`;$('app').innerHTML=h;return;}
   h+=`</div></div><footer class="save"><div class="wrap"><div class="st" id="st"></div><button class="btn" id="btnsave" onclick="guardar()">Guardar</button></div></footer>`;
   $('app').innerHTML=h;actualizarPie();
 }
@@ -382,13 +404,14 @@ async function marcarFlexxus(i){
 /* ---------- tiempos y desperdicio (artículos con "Det. proc." en SOPE) ---------- */
 let T_=null;
 function abrirTiempos(i){
-  if(Object.keys(S.dirty).length&&!confirm('Tenés cambios sin guardar en la lista. Se van a perder si seguís. ¿Seguir?'))return;
+  const ro=!!(cargasEf()[S.idx]||{}).soloVer;
+  if(!ro&&Object.keys(S.dirty).length&&!confirm('Tenés cambios sin guardar en la lista. Se van a perder si seguís. ¿Seguir?'))return;
   const r=S.filas[i];if(!r)return;
   const p=S.cat.prods.find(x=>x.id===r.prodId)||{};
   const ub=parseInt(p.unidades_bandeja)||0;
   const procs=r.procs.length?r.procs.map(x=>({id:x.id,hi:(x.hora_inicio||'').slice(0,5),hf:(x.hora_fin||'').slice(0,5),cant:Number(x.cantidad)||0,desp:Number(x.desperdicio)||0,rell:Number(x.relleno_kg)||0,band:Number(x.bandejas)||0,suel:Number(x.sueltas)||0}))
     :[{hi:'',hf:'',cant:0,desp:0,rell:0,band:0,suel:0}];
-  T_={i,r,p,ub,rell:!!p.tiene_relleno,tipoRell:p.tipo_relleno||'Relleno',procs};
+  T_={ro,i,r,p,ub,rell:!!p.tiene_relleno,tipoRell:p.tipo_relleno||'Relleno',procs};
   dibujarTiempos();
 }
 function dibujarTiempos(){
@@ -397,7 +420,7 @@ function dibujarTiempos(){
   const tot=t.procs.reduce((a,x)=>a+(t.ub>0?(x.band*t.ub+x.suel):x.cant),0);
   ov.innerHTML=`<div class="box">
     <h2>⏱ ${esc(t.r.alias)}</h2><div class="muted">${esc(parseYmd(S.fecha).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'}))} · tiempos y desperdicio</div>
-    ${t.procs.map((x,j)=>`<div class="proc"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Proceso ${j+1}</b>${t.procs.length>1?`<button class="btn ghost" style="padding:4px 10px;color:var(--err)" onclick="tQuitar(${j})">Quitar</button>`:''}</div>
+    ${t.procs.map((x,j)=>`<div class="proc"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Proceso ${j+1}</b>${t.procs.length>1&&!t.ro?`<button class="btn ghost" style="padding:4px 10px;color:var(--err)" onclick="tQuitar(${j})">Quitar</button>`:''}</div>
       <div class="g"><div><label>Hora inicio</label><input type="time" value="${x.hi}" onchange="tSet(${j},'hi',this.value)"></div><div><label>Hora fin</label><input type="time" value="${x.hf}" onchange="tSet(${j},'hf',this.value)"></div></div>
       <div class="g" style="margin-top:10px">${t.ub>0
         ?`<div><label>Bandejas (×${t.ub})</label><input type="text" inputmode="numeric" value="${x.band||''}" placeholder="0" onchange="tSet(${j},'band',this.value)"></div><div><label>Sueltas</label><input type="text" inputmode="numeric" value="${x.suel||''}" placeholder="0" onchange="tSet(${j},'suel',this.value)"></div>`
@@ -405,10 +428,11 @@ function dibujarTiempos(){
         <div><label>Desperdicio</label><input type="text" inputmode="decimal" value="${x.desp||''}" placeholder="0" onchange="tSet(${j},'desp',this.value)"></div>
         ${t.rell?`<div><label>${esc(t.tipoRell)} (kg)</label><input type="text" inputmode="decimal" value="${x.rell||''}" placeholder="0" onchange="tSet(${j},'rell',this.value)"></div>`:''}</div>
       ${t.ub>0?`<div class="tot">Total: <b id="tt-${j}">${fmtN(x.band*t.ub+x.suel)}</b> ${esc(t.r.unidad||'uds')}</div>`:''}</div>`).join('')}
-    <button class="btn ghost" style="color:var(--text);width:100%;margin-bottom:10px" onclick="tAgregar()">＋ Agregar otro proceso</button>
+    ${t.ro?'':`<button class="btn ghost" style="color:var(--text);width:100%;margin-bottom:10px" onclick="tAgregar()">＋ Agregar otro proceso</button>`}
     <div class="muted" style="margin-bottom:8px">Total del día: <b style="color:var(--text)"><span id="t-tot">${fmtN(tot)}</span> ${esc(t.r.unidad||'')}</b> (esto se carga en Producción Real)</div>
     <div id="t-err" class="alert err" style="display:none;margin-bottom:8px"></div>
-    <div style="display:flex;gap:10px"><button class="btn ghost" style="color:var(--text);flex:1" onclick="cerrarTiempos()">Cancelar</button><button class="btn" style="flex:2" id="t-ok" onclick="guardarTiempos()">Guardar</button></div></div>`;
+    <div style="display:flex;gap:10px"><button class="btn ghost" style="color:var(--text);flex:1" onclick="cerrarTiempos()">${t.ro?'Cerrar':'Cancelar'}</button>${t.ro?'':`<button class="btn" style="flex:2" id="t-ok" onclick="guardarTiempos()">Guardar</button>`}</div></div>`;
+  if(t.ro)ov.querySelectorAll('input').forEach(x=>x.disabled=true);
 }
 const _n=v=>{const x=Number(String(v).trim().replace(',','.'));return isFinite(x)&&x>=0?x:0;};
 function tSet(j,c,v){const x=T_.procs[j];if(c==='hi'||c==='hf')x[c]=v;else if(c==='band'||c==='suel')x[c]=Math.floor(_n(v));else x[c]=_n(v);
@@ -420,7 +444,7 @@ function tAgregar(){T_.procs.push({hi:'',hf:'',cant:0,desp:0,rell:0,band:0,suel:
 function tQuitar(j){T_.procs.splice(j,1);dibujarTiempos();}
 function cerrarTiempos(){const o=$('sheet-t');if(o)o.remove();T_=null;}
 async function guardarTiempos(){
-  const t=T_;if(!t)return;
+  const t=T_;if(!t||t.ro)return;
   const er=$('t-err');
   const util=t.procs.filter(x=>x.hi||x.hf||(t.ub>0?(x.band||x.suel):x.cant)||x.desp);
   for(const x of util){if(x.hi&&x.hf&&x.hf<=x.hi){er.textContent='La hora fin tiene que ser mayor que la de inicio (proceso con '+x.hi+' a '+x.hf+').';er.style.display='';return;}}
@@ -540,7 +564,7 @@ function demandaRellenos(empId){
 
 /* ---------- pestaña Plan ---------- */
 function planHtml(){
-  const c=S.user.cargas[S.idx],di=diaIdx(S.fecha);
+  const c=cargasEf()[S.idx],di=diaIdx(S.fecha);
   const emp=S.cat.emp.find(e=>e.id===c.empresa_id);
   const esR=norm(c.area)==='RELLENOS';
   const dem=esR?(S.dem||demandaRellenos(c.empresa_id)):null;
@@ -649,6 +673,7 @@ async function persistirValores(items){
   return avisos;
 }
 async function guardar(){
+  if((cargasEf()[S.idx]||{}).soloVer)return;
   const idxs=Object.keys(S.dirty).map(Number);if(!idxs.length||S.guardando)return;
   S.guardando=true;$('btnsave').innerHTML='<span class="spin"></span>';$('btnsave').disabled=true;
   let avisos=[];
