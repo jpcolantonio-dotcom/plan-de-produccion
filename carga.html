@@ -90,7 +90,9 @@ table.sm tr.ar td{background:var(--bg);font-weight:700;font-size:12px;text-trans
 .row.flx{background:var(--ok-bg);border-color:var(--ok)}
 .row.flx .n b::after{content:' ✓ Flexxus';color:var(--ok);font-size:12px;font-weight:700}
 .ro-val{min-width:70px;text-align:right;font-weight:700;font-size:19px;padding:0 6px}
-.btn.tiempos{border:2px solid var(--accent);background:transparent;color:var(--text);padding:10px 12px;border-radius:12px;font-weight:700;font-size:15px;white-space:nowrap}
+.valbox{min-width:88px;font-size:22px;font-weight:700;text-align:right;padding:10px 12px;border-radius:12px;border:2px solid var(--border);background:var(--input);color:var(--text)}
+.valbox.has{border-color:var(--ok)}
+.btn.tiempos{border:2px solid var(--accent);background:transparent;color:var(--text);padding:8px 11px;border-radius:12px;font-weight:700;font-size:22px;line-height:1}
 .btn.tiempos.has{border-color:var(--ok)}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:flex-end;justify-content:center}
 .sheet .box{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -363,8 +365,9 @@ function render(){
     if(r.det){
       const totDesp=r.procs.reduce((a,x)=>a+(Number(x.desperdicio)||0),0);
       h+=`<div class="card row${r.actual>0?' has':''}${fx?' flx':''}" id="row-${i}" data-i="${i}">
-        <div class="n"><b>⏱ ${esc(r.alias)}</b><span>${planTxt}${r.actual>0?'Cargado: '+fmtN(r.actual):'Sin carga'}${r.procs.length?' · '+r.procs.length+' proceso'+(r.procs.length>1?'s':''):''}${totDesp>0?' · desp. '+fmtN(totDesp):''}${fxTxt}</span></div>
-        <button class="btn tiempos${r.procs.length?' has':''}" onclick="abrirTiempos(${i})">⏱ ${ro?'Ver':(r.procs.length?'Ver / editar':'Cargar')}</button></div>`;
+        <div class="n"><b>⏱ ${esc(r.alias)}</b><span>${planTxt}${r.actual>0?(r.procs.length?r.procs.length+' proceso'+(r.procs.length>1?'s':''):'Sin tiempos'):'Sin carga'}${totDesp>0?' · desp. '+fmtN(totDesp):''}${fxTxt}</span></div>
+        <div class="valbox${r.actual>0?' has':''}">${r.actual>0?fmtN(r.actual):'--'}</div><div class="u">${esc(r.unidad)}</div>
+        <button class="btn tiempos${r.procs.length?' has':''}" onclick="abrirTiempos(${i})" title="Tiempos y desperdicio" aria-label="Tiempos y desperdicio">⏱</button></div>`;
       return;
     }
     h+=`<div class="card row${r.actual>0?' has':''}${fx?' flx':''}" id="row-${i}" data-i="${i}">
