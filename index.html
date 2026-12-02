@@ -55,7 +55,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .status-label{font-size:12px;color:var(--text2);display:flex;align-items:center}
 .main{max-width:1350px;margin:0 auto;padding:1.5rem}
-.app-card{background:var(--bg);border-radius:var(--radius-lg);border:.5px solid var(--border);overflow:hidden;margin-bottom:1.5rem}
+.app-card{background:var(--bg);border-radius:var(--radius-lg);border:.5px solid var(--border);overflow:hidden;overflow:clip;margin-bottom:1.5rem}
 .tabs{display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg);border-bottom:.5px solid var(--border)}
 .tab{padding:10px 8px 8px;font-size:11.5px;font-weight:500;border:none;background:none;cursor:pointer;color:var(--text2);display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;transition:all .15s;border-bottom:2px solid transparent;position:relative}
 .tab i{font-size:18px;transition:transform .15s}
@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.389</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.390</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -459,7 +459,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
         <input type="text" id="rec-buscar" placeholder="🔍 Buscar producto..." oninput="rRec()" style="width:100%;padding:7px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);margin-bottom:8px"/>
         <div id="rplist" class="rlist"><div class="empty"><i class="ti ti-package-off"></i>Agrega productos en Configuración.</div></div>
       </div>
-      <div id="rdetail"><div class="empty"><i class="ti ti-arrow-left"></i>Selecciona un producto.</div></div>
+      <div id="rdetail" style="align-self:start;position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto"><div class="empty"><i class="ti ti-arrow-left"></i>Selecciona un producto.</div></div>
     </div>
   </div>
   <!-- Sub-tab Consumo MP -->
