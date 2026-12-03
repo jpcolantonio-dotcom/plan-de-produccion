@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.390</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.391</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1012,6 +1012,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
   <!-- SUB-TABS -->
   <div class="proy-subtabs">
     <button class="proy-tab active" id="stab-conteomanual" onclick="showStockSubTab('conteomanual')"><i class="ti ti-clipboard-check"></i> Conteo de stock manual</button>
+    <button class="proy-tab" id="stab-cargadep" onclick="showStockSubTab('cargadep')"><i class="ti ti-building-warehouse"></i> Carga por depósito</button>
     <button class="proy-tab" id="stab-flexxus" onclick="showStockSubTab('flexxus')"><i class="ti ti-file-spreadsheet"></i> Conteo stock Flexxus</button>
     <button class="proy-tab" id="stab-hist" onclick="showStockSubTab('hist')"><i class="ti ti-history"></i> Historial</button>
     <button class="proy-tab" id="stab-config" onclick="showStockSubTab('config')"><i class="ti ti-settings"></i> Configuración stock</button>
@@ -1057,6 +1058,21 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     </div>
   </div>
 
+  <!-- CARGA POR DEPÓSITO (v4.391): carga de stock por depósito/cámara, guardada en conteo_deposito, y hoja unificada. -->
+  <div id="stock-sub-cargadep" style="display:none">
+    <div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Elegí un depósito y cargá la cantidad de cada producto. Se guarda solo, por fecha, y queda registrado en el sistema. Con <b>Hoja unificada</b> imprimís una sola hoja con todos los productos juntos (cada uno una vez, con el total de todas las cámaras y el detalle por depósito).</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
+      <label style="font-size:13px;color:var(--text2)">Fecha:</label>
+      <input type="date" id="cdp-fecha" onchange="renderCargaDeposito()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+      <select id="cdp-esel" onchange="cdpRender()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"></select>
+      <button class="btn btn-sm" onclick="renderCargaDeposito()"><i class="ti ti-refresh"></i> Actualizar</button>
+      <button class="btn btn-sm btn-primary" onclick="imprimirCargaUnificada(true)"><i class="ti ti-printer"></i> Hoja unificada</button>
+      <button class="btn btn-sm" onclick="imprimirCargaUnificada(false)"><i class="ti ti-printer"></i> Hoja unificada en blanco</button>
+      <span id="cdp-msg" style="font-size:12px;color:var(--text3)"></span>
+    </div>
+    <div id="cdp-grid"></div>
+    <div id="cdp-content" style="margin-top:1rem"></div>
+  </div>
   <!-- CONTEO STOCK FLEXXUS: import genérico del export de Flexxus, separado del conteo manual.
        v4.242: "la carga directa del excel solo esos dos depositos" -- a diferencia de "Conteo de stock
        manual" (que sigue viendo y usando TODOS los depósitos/cámaras configurados, sin tocar), el
@@ -12748,11 +12764,12 @@ async function importarExcelFlexxusStock(input){
 // "Configuración stock" (Stock seguridad + Mix ventas + Depositos + Cantidad de producto por caja,
 // cosas que se configuran una vez y no todos los días).
 function showStockSubTab(t){
-  ['conteomanual','flexxus','hist','config','objetivo'].forEach(id=>{
+  ['conteomanual','cargadep','flexxus','hist','config','objetivo'].forEach(id=>{
     document.getElementById('stock-sub-'+id).style.display=id===t?'block':'none';
     document.getElementById('stab-'+id).classList.toggle('active',id===t);
   });
   if(t==='conteomanual')showConteoManualTab('cargar');
+  if(t==='cargadep')renderCargaDeposito();
   if(t==='flexxus'){
     const fEl=document.getElementById('flexxus-stock-fecha');
     if(fEl&&!fEl.value)fEl.value=hoyLocal();
@@ -13017,6 +13034,261 @@ function showConteoManualTab(t){
   if(t==='cargar')renderConteoManualPT();
   if(t==='impresion')renderImpresionDepositos();
   if(t==='impresionpt')poblarImpObjEmpresas();
+}
+
+// ── CARGA DE STOCK POR DEPÓSITO (v4.391): "una pestaña nueva de carga de stock por depósito, y que después se pueda imprimir
+// una hoja que unifique todos los productos aunque estén en cámaras diferentes; tiene que quedar guardado porque lo vamos a usar
+// para otra cosa". Productos de cada depósito = los mismos de "Impresión por depósito" (`productosDeDeposito`). Se guarda en la
+// tabla propia `conteo_deposito` (1 fila por fecha+depósito+producto, con copia de nombre/código/unidad para que el histórico no
+// cambie si después se renombra algo). Sin tocar mp_conteo (Flexxus / Consumo MP).
+const CDP_SQL_TABLA=`create table if not exists conteo_deposito (
+  id text primary key,
+  fecha date not null,
+  deposito_id text not null,
+  deposito_nombre text,
+  empresa_id text,
+  mp_id text not null,
+  codigo text,
+  producto text,
+  unidad text,
+  cantidad numeric,
+  updated_at timestamptz default now()
+);
+create index if not exists conteo_deposito_fecha_idx on conteo_deposito (fecha);`;
+const CDP_SQL_RLS='alter table conteo_deposito disable row level security;';
+let cdp={fecha:'',dep:null,rows:{},pend:{},timer:null,puedeGuardar:true,errTabla:'',cargado:false};
+function cdpKey(depId,mpId){return depId+'|'+mpId;}
+function cdpFmt(n){return n==null?'':String(n).replace('.',',');}
+function cdpNombre(m){const p=prodPorMp(m);return p?p.nombre:(m.nombre||m.sigla||'');}
+function cdpMsg(t,err){const el=document.getElementById('cdp-msg');if(!el)return;el.textContent=t||'';el.style.color=err?'var(--red)':'var(--text3)';}
+function cdpEmpresaSel(){const s=document.getElementById('cdp-esel');return s?s.value:'all';}
+function cdpPoblarEmpresas(){
+  const se=document.getElementById('cdp-esel');
+  if(!se||se.options.length)return;
+  se.innerHTML='<option value="all">Todas las empresas</option>';
+  st.E.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.nombre;se.appendChild(o)});
+}
+// Entradas de un depósito: productos asignados (Configuración) + cualquier producto que ya tenga una fila guardada hoy acá.
+function cdpEntradas(depId){
+  const ids=new Set(productosDeDeposito(depId).map(m=>m.id));
+  Object.values(cdp.rows).forEach(r=>{if(r.deposito_id===depId)ids.add(String(r.mp_id));});
+  return mpData.filter(m=>ids.has(m.id)||ids.has(String(m.id)))
+    .sort((a,b)=>normTxt(cdpNombre(a)).localeCompare(normTxt(cdpNombre(b)),'es'));
+}
+async function cdpTraerFilas(fecha){
+  let all=[],off=0;
+  for(let i=0;i<20;i++){
+    const page=await get('conteo_deposito',`fecha=eq.${fecha}&order=id.asc&limit=1000&offset=${off}`);
+    all=all.concat(page);
+    if(page.length<1000)break;
+    off+=1000;
+  }
+  return all;
+}
+async function renderCargaDeposito(){
+  const grid=document.getElementById('cdp-grid');
+  if(!grid)return;
+  if(cdp.timer)await cdpGuardarYa();
+  cdpPoblarEmpresas();
+  const fEl=document.getElementById('cdp-fecha');
+  if(fEl&&!fEl.value)fEl.value=hoyLocal();
+  const fecha=(fEl&&fEl.value)||hoyLocal();
+  grid.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span></div>';
+  try{
+    if(!st.E.length){const[em,ar,pr]=await Promise.all([get('empresas','order=nombre.asc'),get('areas','order=nombre.asc'),get('productos','order=nombre.asc')]);st.E=em;st.A=ar||[];st.Pr=pr||[];cdpPoblarEmpresas();}
+    if(!mpData.length)await loadMateriasPrimas();
+    if(!stockConteoDepositosCargado){try{stockConteoDepositos=await get('depositos','order=nombre.asc');}catch{stockConteoDepositos=[];}stockConteoDepositosCargado=true;}
+    if(!mpDepositosCargado){try{mpDepositosData=await get('mp_depositos','select=*');}catch{mpDepositosData=[];}mpDepositosCargado=true;}
+    cdp.fecha=fecha;cdp.rows={};cdp.pend={};cdp.errTabla='';cdp.puedeGuardar=true;
+    try{
+      const rows=await cdpTraerFilas(fecha);
+      rows.forEach(r=>{cdp.rows[cdpKey(r.deposito_id,r.mp_id)]=r;});
+    }catch(e){cdp.puedeGuardar=false;cdp.errTabla=String((e&&e.message)||e);}
+    cdp.cargado=true;
+    cdpRender();
+  }catch(e){grid.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: ${remEsc(String((e&&e.message)||e))}</div>`;console.error(e);}
+}
+function cdpBannerSQL(){
+  const t=cdp.errTabla;
+  const falta=/PGRST205|42P01|Could not find the table|does not exist|schema cache|42501|row-level/i.test(t);
+  if(!falta)return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>No se pudo leer lo guardado.</b> No se va a guardar hasta que se arregle.<div style="margin-top:6px;font-size:12px;color:var(--text2)">${remEsc(t.slice(0,300))}</div></div>`;
+  const pre='background:var(--bg2);padding:10px;border-radius:6px;overflow:auto;font-size:12px;margin:4px 0';
+  return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>Falta crear la tabla en Supabase para guardar la carga por depósito.</b> Corré este SQL en el SQL Editor (en dos pasos) y después tocá Actualizar.
+    <div style="margin-top:8px;font-size:12px;color:var(--text2)">Paso 1 — tabla:</div><pre style="${pre}">${remEsc(CDP_SQL_TABLA)}</pre>
+    <div style="font-size:12px;color:var(--text2)">Paso 2 — sin RLS (línea sola):</div><pre style="${pre}">${remEsc(CDP_SQL_RLS)}</pre></div>`;
+}
+function cdpDepositosVisibles(){
+  const e=cdpEmpresaSel();
+  return stockConteoDepositos.filter(d=>e==='all'||d.empresa_id===e);
+}
+function cdpContadores(depId){
+  const ent=cdpEntradas(depId);
+  const n=ent.filter(m=>{const r=cdp.rows[cdpKey(depId,m.id)];return r&&r.cantidad!=null;}).length;
+  return{total:ent.length,n};
+}
+function cdpRender(){
+  const grid=document.getElementById('cdp-grid');
+  const cont=document.getElementById('cdp-content');
+  if(!grid||!cont)return;
+  const deps=cdpDepositosVisibles();
+  if(!deps.length){grid.innerHTML=(cdp.errTabla?cdpBannerSQL():'')+'<div class="empty"><i class="ti ti-building-warehouse"></i> No hay depósitos cargados. Agregalos en Configuración ("Gestionar depósitos").</div>';cont.innerHTML='';return;}
+  const botones=ds=>{
+    let h='<div style="display:flex;flex-wrap:wrap;gap:8px">';
+    ds.forEach(d=>{
+      const c=cdpContadores(d.id);
+      const active=d.id===cdp.dep;
+      const completo=c.total>0&&c.n===c.total;
+      h+=`<button class="btn${active?' btn-primary':''}" onclick="cdpSetDeposito('${d.id}')"><i class="ti ti-building-warehouse"></i> ${remEsc(d.nombre)} <span style="opacity:.75;margin-left:4px">${c.n}/${c.total}</span>${completo?'<i class="ti ti-check" style="color:'+(active?'#fff':'var(--green)')+';margin-left:4px"></i>':''}</button>`;
+    });
+    return h+'</div>';
+  };
+  let h=cdp.errTabla?cdpBannerSQL():'';
+  st.E.forEach(e=>{
+    const ds=deps.filter(d=>d.empresa_id===e.id);
+    if(!ds.length)return;
+    h+=`<div style="margin-bottom:1.2rem"><div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">${remEsc(e.nombre)}</div>${botones(ds)}</div>`;
+  });
+  const sinEmp=deps.filter(d=>!st.E.some(e=>e.id===d.empresa_id));
+  if(sinEmp.length)h+=`<div style="margin-bottom:1.2rem"><div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Sin empresa</div>${botones(sinEmp)}</div>`;
+  grid.innerHTML=h;
+  if(!cdp.dep||!deps.some(d=>d.id===cdp.dep)){cont.innerHTML='<div class="empty"><i class="ti ti-arrow-up"></i> Elegí un depósito arriba para cargar su stock.</div>';return;}
+  cdpRenderTabla();
+}
+function cdpSetDeposito(id){cdp.dep=id;cdpRender();}
+function cdpRenderTabla(){
+  const cont=document.getElementById('cdp-content');
+  const dep=stockConteoDepositos.find(d=>d.id===cdp.dep);
+  if(!cont||!dep)return;
+  const ent=cdpEntradas(dep.id);
+  if(!ent.length){cont.innerHTML='<div class="empty"><i class="ti ti-package-off"></i>Sin productos asignados a este depósito.</div>';return;}
+  let h=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><b style="font-size:14px">${remEsc(dep.nombre)}</b><span id="cdp-prog" style="font-size:12px;color:var(--text2)"></span>
+    <input type="text" id="cdp-filtro" placeholder="🔍 Buscar por nombre o código..." oninput="cdpFiltrar()" style="flex:1;min-width:200px;max-width:320px;padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+    <button class="btn btn-sm" onclick="imprimirDeposito('${dep.id}')"><i class="ti ti-printer"></i> Imprimir hoja en blanco</button></div>
+    <div class="stock-card"><div style="overflow-x:auto"><table class="stock-tbl"><thead><tr><th style="text-align:left;width:90px">Código</th><th style="text-align:left">Producto</th><th style="text-align:left;width:80px">Unidad</th><th style="text-align:right;width:130px">Cantidad</th></tr></thead><tbody>`;
+  ent.forEach(m=>{
+    const r=cdp.rows[cdpKey(dep.id,m.id)];
+    const v=r&&r.cantidad!=null?r.cantidad:null;
+    const nom=cdpNombre(m);
+    h+=`<tr class="cdp-row" data-t="${remEsc(normTxt((m.codigo||'')+' '+nom+' '+(m.nombre||'')))}"><td style="font-family:monospace;font-size:12px;color:var(--text2)">${remEsc(String(m.codigo||''))}</td><td style="font-weight:500">${remEsc(nom)}${nom!==m.nombre?`<div style="font-size:10px;color:var(--text3);font-weight:400">${remEsc(m.nombre||'')}</div>`:''}</td><td style="font-size:12px;color:var(--text2)">${remEsc(m.unidad||'')}</td><td style="text-align:right"><input class="proy-input cdp-inp" type="text" inputmode="decimal" id="cdp-i-${remEsc(String(m.id))}" value="${cdpFmt(v)}" placeholder="—" oninput="cdpSet('${dep.id}','${m.id}',this.value)" style="width:100px;text-align:right;border-color:${v!=null?'var(--green)':'var(--border2)'}"/></td></tr>`;
+  });
+  h+='</tbody></table></div></div>';
+  cont.innerHTML=h;
+  cdpProgreso();cdpFiltrar();
+}
+function cdpProgreso(){
+  const el=document.getElementById('cdp-prog');if(!el||!cdp.dep)return;
+  const c=cdpContadores(cdp.dep);
+  el.textContent=`Cargados ${c.n} de ${c.total}`;
+}
+function cdpFiltrar(){
+  const q=normTxt((document.getElementById('cdp-filtro')||{}).value||'');
+  document.querySelectorAll('#cdp-content tr.cdp-row').forEach(tr=>{tr.style.display=!q||(tr.getAttribute('data-t')||'').includes(q)?'':'none';});
+}
+function cdpSet(depId,mpId,val){
+  const m=mpData.find(x=>String(x.id)===String(mpId));
+  const dep=stockConteoDepositos.find(d=>d.id===depId);
+  if(!m||!dep)return;
+  const n=pedNum(val);
+  const k=cdpKey(depId,mpId);
+  const fila={id:cdp.fecha+'|'+depId+'|'+mpId,fecha:cdp.fecha,deposito_id:depId,deposito_nombre:dep.nombre,empresa_id:dep.empresa_id||null,mp_id:String(mpId),codigo:m.codigo!=null?String(m.codigo):null,producto:cdpNombre(m),unidad:m.unidad||null,cantidad:n,updated_at:new Date().toISOString()};
+  cdp.rows[k]=fila;cdp.pend[k]=fila;
+  const inp=document.getElementById('cdp-i-'+mpId);
+  if(inp)inp.style.borderColor=n!=null?'var(--green)':'var(--border2)';
+  cdpProgreso();
+  if(!cdp.puedeGuardar)return;
+  clearTimeout(cdp.timer);cdpMsg('Guardando…');
+  cdp.timer=setTimeout(cdpGuardarYa,700);
+}
+async function cdpGuardarYa(){
+  clearTimeout(cdp.timer);cdp.timer=null;
+  const lote=Object.values(cdp.pend);
+  if(!cdp.puedeGuardar||!lote.length)return;
+  const copia={...cdp.pend};cdp.pend={};
+  try{
+    const res=await fetch(`${SB}/rest/v1/conteo_deposito?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(lote)});
+    if(!res.ok)throw new Error(await res.text());
+    cdpMsg('Guardado ✓');
+    // refresca los contadores de los botones sin redibujar la tabla (no pierde el foco)
+    const grid=document.getElementById('cdp-grid');
+    if(grid&&document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains('cdp-inp')){cdpActualizarBotones();}else cdpRender();
+  }catch(e){Object.assign(cdp.pend,copia);cdpMsg('Error guardando: '+String((e&&e.message)||e).slice(0,160),true);}
+}
+function cdpActualizarBotones(){
+  const btns=document.querySelectorAll('#cdp-grid button[onclick^="cdpSetDeposito"]');
+  btns.forEach(b=>{
+    const id=(b.getAttribute('onclick').match(/'([^']+)'/)||[])[1];if(!id)return;
+    const d=stockConteoDepositos.find(x=>x.id===id);if(!d)return;
+    const c=cdpContadores(id);
+    const active=id===cdp.dep,completo=c.total>0&&c.n===c.total;
+    b.innerHTML=`<i class="ti ti-building-warehouse"></i> ${remEsc(d.nombre)} <span style="opacity:.75;margin-left:4px">${c.n}/${c.total}</span>${completo?'<i class="ti ti-check" style="color:'+(active?'#fff':'var(--green)')+';margin-left:4px"></i>':''}`;
+  });
+}
+// ── Hoja unificada: 1 línea por producto, sumando lo de todos los depósitos. Pura (testeable): recibe depósitos, productos, filas.
+// deps=[{id,nombre,empresa_id}], mps=[{id,codigo,nombre,unidad}], asign={depId:[mpId,...]}, rows={ 'dep|mp':{cantidad} }
+function cdpUnificar(deps,mps,asign,rows){
+  const porMp=new Map();
+  deps.forEach(d=>{
+    (asign[d.id]||[]).forEach(mpId=>{
+      const m=mps.find(x=>String(x.id)===String(mpId));if(!m)return;
+      if(!porMp.has(String(m.id)))porMp.set(String(m.id),{m,deps:[],total:0,nCargados:0});
+      const it=porMp.get(String(m.id));
+      const r=rows[d.id+'|'+m.id];
+      const c=r&&r.cantidad!=null?Number(r.cantidad):null;
+      it.deps.push({nombre:d.nombre,cantidad:c});
+      if(c!=null){it.total+=c;it.nCargados++;}
+    });
+  });
+  return [...porMp.values()].map(it=>({...it,total:it.nCargados?Math.round(it.total*1000)/1000:null}));
+}
+function imprimirCargaUnificada(conDatos){
+  if(!cdp.cargado){alert('Primero abrí la pestaña y elegí la fecha.');return;}
+  const deps=cdpDepositosVisibles();
+  const asign={};
+  deps.forEach(d=>{asign[d.id]=cdpEntradas(d.id).map(m=>m.id);});
+  let items=cdpUnificar(deps,mpData.map(m=>({...m,nombre:cdpNombre(m)})),asign,cdp.rows);
+  items.sort((a,b)=>normTxt(a.m.nombre).localeCompare(normTxt(b.m.nombre),'es'));
+  if(conDatos)items=items.filter(it=>it.nCargados>0);
+  const emp=cdpEmpresaSel();
+  const empNom=emp==='all'?'Todas las empresas':((st.E.find(e=>e.id===emp)||{}).nombre||'');
+  const [y,mo,d2]=cdp.fecha.split('-');
+  const fechaTxt=`${d2}/${mo}/${y}`;
+  const ahora=new Date(),p2=n=>String(n).padStart(2,'0');
+  const impr=`${p2(ahora.getDate())}/${p2(ahora.getMonth()+1)}/${ahora.getFullYear()} ${p2(ahora.getHours())}:${p2(ahora.getMinutes())}`;
+  const nDepsCarg=deps.filter(d=>{const c=cdpContadores(d.id);return c.n>0;}).length;
+  let filas='';
+  if(!items.length)filas='<tr><td colspan="5" style="text-align:center;padding:20px;color:#888">No hay productos para mostrar.</td></tr>';
+  items.forEach(it=>{
+    const det=it.deps.map(x=>`${remEsc(x.nombre)}${conDatos?': <b>'+(x.cantidad!=null?cdpFmt(x.cantidad):'—')+'</b>':''}`).join(conDatos?' · ':', ');
+    filas+=`<tr><td class="cod">${remEsc(String(it.m.codigo||''))}</td><td class="nom">${remEsc(it.m.nombre)}</td><td class="un">${remEsc(it.m.unidad||'')}</td><td class="tot">${conDatos&&it.total!=null?'<b>'+cdpFmt(it.total)+'</b>':''}</td><td class="det">${det}</td></tr>`;
+  });
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Stock unificado — ${fechaTxt}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Arial,sans-serif;padding:8mm;font-size:11pt}
+    h1{font-size:15pt;margin-bottom:2px}
+    .sub{font-size:10pt;color:#555;margin-bottom:8px}
+    table{width:100%;border-collapse:collapse}
+    th{text-align:left;padding:4px 6px;font-size:10.5pt;border-bottom:2px solid #333}
+    td{padding:4px 6px;font-size:11pt;border-bottom:1px solid #ccc;vertical-align:top}
+    td.cod{width:9%;font-family:monospace}
+    td.nom{width:30%}
+    td.un{width:7%;color:#555}
+    td.tot{width:12%;text-align:right;border-left:1px solid #ccc;border-right:1px solid #ccc}
+    td.det{width:42%;font-size:9.5pt;color:#333}
+    tr{page-break-inside:avoid}
+    thead{display:table-header-group}
+    @media print{@page{size:A4 landscape;margin:8mm}body{padding:0}}
+  </style></head><body>
+    <h1>STOCK POR PRODUCTO — TODOS LOS DEPÓSITOS</h1>
+    <div class="sub">${remEsc(empNom)} · Fecha de carga: ${fechaTxt} · ${conDatos?`Cargado en ${nDepsCarg} de ${deps.length} depósito(s) · `:'Hoja en blanco para anotar el total · '}${items.length} producto(s) · Impreso: ${impr}</div>
+    <table><thead><tr><th>Código</th><th>Producto</th><th>Unidad</th><th style="text-align:right">Total</th><th>${conDatos?'Detalle por depósito':'Depósitos donde está'}</th></tr></thead><tbody>${filas}</tbody></table>
+    <script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script>
+  </body></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const w=window.open(url,'_blank');
+  setTimeout(()=>URL.revokeObjectURL(url),15000);
+  if(!w)alert('Habilitá popups para este sitio para imprimir.');
 }
 
 function showConfigStockTab(t){
