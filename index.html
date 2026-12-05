@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.392</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.393</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -18487,9 +18487,12 @@ function rellNecCalcular(emp,filtro){
     if(normTxt(r.area)==='RELLENOS')return;
     const dias=(r.days||[]).map(v=>Number(v)||0);
     if(!dias.some(v=>v>0))return;
-    const p=st.Pr.find(x=>x.nombre===r.producto&&String(x.empresa_id)===String(r.empresa_id));
+    // v4.393: hay empanadas duplicadas por nombre (una en el área, otra sin área). Se usa la del área de la fila del plan (como
+    // Simulación) y, si esa no tiene Elaboración marcada, la de cualquier copia del mismo nombre.
+    const p=simEqProductoDeFila(r);
     if(!p)return;
     if(filtro&&!filtro(p,r))return;
+    const elabP=p.elaboracion||((st.Pr.find(x=>x.nombre===p.nombre&&String(x.empresa_id)===String(p.empresa_id)&&x.elaboracion)||{}).elaboracion)||'';
     const rs=simEqRellenosDeProducto(p);
     if(!rs.length){sinRelleno.add(r.producto);return;}
     rs.forEach(x=>{
@@ -18497,7 +18500,7 @@ function rellNecCalcular(emp,filtro){
       const areaNom=areaCanon(r.empresa_id,r.area)||r.area||'';
       const rp0=relProd[normTxt(x.nombre)]||null;
       // v4.352/353: "caliente/frío" se lee de la Elaboración del producto que consume el relleno (la empanada); si ese está vacío, la del relleno.
-      const cal=p.elaboracion?p.elaboracion==='caliente':!!(rp0&&rp0.elaboracion==='caliente');
+      const cal=elabP?elabP==='caliente':!!(rp0&&rp0.elaboracion==='caliente');
       const k=normTxt(areaNom)+'||'+normTxt(x.nombre);
       let g=porRell[k];
       if(!g){
