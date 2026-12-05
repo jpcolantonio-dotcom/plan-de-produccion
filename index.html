@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.399</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.400</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -6007,11 +6007,12 @@ async function showDetalleModal(k,rk,di,producto,unidad){
           relleno_kg:h.relleno_kg||0,
           bandejas,
           sueltas,
+          operarios:h.operarios||0,
           _id:h.id
         };
       });
     } else {
-      st.DP[k][key]=[{hora_inicio:'',hora_fin:'',cantidad:0,desperdicio:0,bandejas:0,sueltas:0,relleno_kg:0}];
+      st.DP[k][key]=[{hora_inicio:'',hora_fin:'',cantidad:0,desperdicio:0,bandejas:0,sueltas:0,relleno_kg:0,operarios:0}];
     }
   }
   const procesos=st.DP[k][key];
@@ -6062,6 +6063,12 @@ async function showDetalleModal(k,rk,di,producto,unidad){
             <input type="time" value="${p.hora_fin||''}" onchange="dpSet('${key}','${k}',${i},'hora_fin',this.value)"
               style="width:100%;padding:6px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)"/>
           </div>
+        </div>
+        <div style="margin-bottom:10px;max-width:50%">
+          <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">Cantidad de operarios</label>
+          <input type="number" min="0" step="1" value="${p.operarios||''}" placeholder="0"
+            onchange="dpSet('${key}','${k}',${i},'operarios',parseInt(this.value)||0)"
+            style="width:100%;padding:6px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)"/>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div>
@@ -6133,6 +6140,7 @@ async function showDetalleModal(k,rk,di,producto,unidad){
           ${h.desperdicio>0?`<span style="color:var(--red)">Desp: ${h.desperdicio}</span>`:''}
           ${h.relleno_kg>0?`<span style="color:var(--amber)">🥩 ${h.relleno_kg}kg</span>`:''}
           ${h.bandejas>0?`<span style="color:var(--text3);font-size:11px">${h.bandejas} band.</span>`:''}
+          ${h.operarios>0?`<span style="color:var(--text2)">👥 ${h.operarios} oper.</span>`:''}
         </div>`).join('')}
     </div>`:'';
 
@@ -6212,7 +6220,8 @@ async function dpGuardar(key,k,rk,di){
         desperdicio:p.desperdicio||0,
         relleno_kg:p.relleno_kg||0,
         bandejas:p.bandejas||0,
-        sueltas:p.sueltas||0
+        sueltas:p.sueltas||0,
+        ...(p.operarios>0?{operarios:p.operarios}:{})
       });
     }
     ss('online','Rendimiento guardado ✓');
