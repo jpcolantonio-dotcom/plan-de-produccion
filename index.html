@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.391</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.392</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -3618,7 +3618,9 @@ function simEqRellenosDeProducto(p){
   const out=[],vistos=new Set();
   const add=(nombre,kgUd)=>{const k=normTxt(nombre);if(!k||vistos.has(k))return;vistos.add(k);out.push({nombre:String(nombre),kgUd});};
   (st.Pr||[]).forEach(rp=>{
-    if(!rp.vinculo_productos||!simEqEsRellenos(rp))return;
+    // v4.392: el vínculo (gramos por unidad) muchas veces está en la copia del relleno SIN área (RELLENO J, J12, OS, P, RA...),
+    // no en la del área Rellenos -- antes esas copias se ignoraban y la empanada quedaba "sin relleno".
+    if(!rp.vinculo_productos||!(simEqEsRellenos(rp)||(!rp.area_id&&/^RELLENO\b/.test(normTxt(rp.nombre)))))return;
     let v=[];try{v=JSON.parse(rp.vinculo_productos)||[];}catch{}
     const l=v.find(x=>x&&x.producto_id===p.id);
     if(l){const g=parseFloat(l.gramos_por_unidad);add(rp.nombre,(isFinite(g)&&g>0)?g/1000:null);}
