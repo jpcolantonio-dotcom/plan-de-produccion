@@ -251,11 +251,12 @@ async function recargar(mostrar){
     S.cat={emp,areas,prods,mps};
     S.plan=(plan[0]&&plan[0].filas)||[];
     S.datos=(real[0]&&real[0].datos)||{};
-    S.quien={};S.flx={};
+    S.quien={};S.flx={};S.areaVal={};
     regs.forEach(r=>{
       const key=r.empresa_id+'||'+norm(r.area)+'||'+norm(r.producto);
       if(r.clave==='FLEXXUS'){if(!(key in S.flx))S.flx[key]=(Number(r.cantidad)===1)?r:null;return;} // el evento más nuevo manda
-      const k2=r.empresa_id+'||'+norm(r.producto);if(!S.quien[k2])S.quien[k2]=r;
+      if(String(r.clave||'').startsWith('AREA:')){const ak=r.empresa_id+'||'+norm(r.producto)+'||'+norm(String(r.clave).slice(5));if(!(ak in S.areaVal))S.areaVal[ak]=Number(r.cantidad)||0;} // el más nuevo manda
+    const k2=r.empresa_id+'||'+norm(r.producto);if(!S.quien[k2])S.quien[k2]=r;
     });
     S.rend=rend||[];
     S.dirty={};
@@ -310,6 +311,7 @@ function armarFilas(){
   const elegidos=new Set((c.productos||[]).map(norm));
   const esR=norm(areaNom)==='RELLENOS';
   S.dem=esR?demandaRellenos(c.empresa_id):null;
+  if(esR){S.filas=armarFilasRellenos(c,rows,elegidos,di);return;}
   const dmd=r=>S.dem?S.dem.por[norm(r.producto)]:null;
   const calR=(r,p)=>{const g=dmd(r);return g?g.caliente:(!!p&&p.elaboracion==='caliente');};
   let out=rows.map((r,i)=>{const p=prodDe(r);return {r,p,i};}).filter(({r,p})=>{
@@ -338,6 +340,62 @@ function armarFilas(){
     return {...r,alias:(mp&&mp.alias)||r.producto,unidad,plan,info,det,procs,prodId:p?p.id:null,actual:realArr(S.datos,r,r.oi)[di]||0};
   });
 }
+
+/* ---------- Rellenos: una fila por (área, relleno), igual que SOPE > Producción > Rellenos ---------- */
+// El total del relleno sigue yendo a Producción Real (una sola celda por relleno); lo cargado por área se anota como evento
+// clave 'AREA:<área>' en carga_registros. Lo que ya estaba cargado sin área (antes de esta versión) se muestra en la primera área.
+function armarFilasRellenos(c,rows,elegidos,di){
+  const AO=['PLANETA','BURRITOS','CRIOLLO 13','PIZZETA'];
+  const ordA=a=>{const i=AO.indexOf(norm(a));return i<0?99:i;};
+  const out=[];
+  rows.forEach(r=>{
+    const p=prodDe(r);
+    const items=S.dem.lista.filter(g=>g.rkey===norm(r.producto)).sort((a,b)=>ordA(a.area)-ordA(b.area)||String(a.area).localeCompare(String(b.area),'es',{numeric:true}));
+    const base={empresa_id:r.empresa_id,area:r.area,producto:r.producto,oi:r.oi};
+    const total=realArr(S.datos,base,r.oi)[di]||0;
+    const pre=r.empresa_id+'||'+norm(r.producto)+'||';
+    let sumRec=0;Object.keys(S.areaVal||{}).forEach(k=>{if(k.startsWith(pre))sumRec+=S.areaVal[k];});
+    const sobrante=Math.max(0,Math.round((total-sumRec)*1000)/1000);
+    const mp=mpVinc(p);
+    const mk=(g,first)=>{
+      const akey=g?pre+norm(g.area):'';
+      const rec=(g&&(akey in S.areaVal))?S.areaVal[akey]:null;
+      const actual=g?(rec!=null?rec:(first?sobrante:0)):total;
+      let kg=0,extra=0,info='';
+      if(g){
+        kg=g.red[di+1]||0;
+        if(di===5){extra=S.dem.sig[g.key]||0;kg+=extra;}
+        const nT=g.tanda>0?Math.round(kg/g.tanda*100)/100:null;
+        info=(g.tanda>0&&kg>0?fmtN(nT)+' tanda'+(nT===1?'':'s')+' de '+fmtN(g.tanda)+' kg':(kg>0?'sin tanda definida':''))+(extra>0?' · incluye '+fmtN(extra)+' kg del lunes':'');
+      }
+      const cal=g?g.caliente:(!!p&&p.elaboracion==='caliente');
+      return {...r,alias:(mp&&mp.alias)||r.producto,unidad:g?'kg':(r.unidad||(p&&p.unidad)||''),plan:kg,info,det:false,procs:[],prodId:p?p.id:null,actual,actualTotal:total,sub:g?g.area:null,cal,subOrd:g?ordA(g.area):98,esSub:true};
+    };
+    if(!items.length)out.push(mk(null,true));
+    else items.forEach((g,i)=>out.push(mk(g,i===0)));
+  });
+  const res=out.filter(x=>{
+    if(c.modo==='caliente')return x.cal;
+    if(c.modo==='frio')return !x.cal;
+    if(c.modo==='elegir')return elegidos.has(norm(x.producto));
+    return true;
+  });
+  res.sort((a,b)=>a.subOrd-b.subOrd||String(a.sub).localeCompare(String(b.sub),'es',{numeric:true})||((a.cal===b.cal)?0:(a.cal?-1:1))||a.alias.localeCompare(b.alias,'es',{numeric:true}));
+  return res;
+}
+function armarItemsGuardado(idxs){
+  const items=[],por={};
+  idxs.forEach(i=>{
+    const r=S.filas[i],v=S.dirty[i];
+    if(r.esSub&&r.sub){
+      const k=r.empresa_id+'||'+norm(r.producto);
+      const d=por[k]=por[k]||{r:{empresa_id:r.empresa_id,area:r.area,producto:r.producto,oi:r.oi},delta:0,areas:[]};
+      d.delta+=v-r.actual;d.areas.push({sub:r.sub,v,ant:r.actual});
+    }else items.push({r,v});
+  });
+  Object.values(por).forEach(d=>items.push({r:d.r,delta:d.delta,areas:d.areas}));
+  return items;
+}
 function etiquetaCarga(c){
   const e=S.cat.emp.find(x=>x.id===c.empresa_id);
   return `${c.soloVer?'👁 ':''}${e?e.nombre+' · ':''}${c.area}${MODOS[c.modo]?' · '+MODOS[c.modo]:''}`;
@@ -355,7 +413,12 @@ function render(){
   if(ro)h+=`<div class="alert warn" style="margin-bottom:10px">👁 Solo lectura: acá podés ver lo cargado${puedeFlexxus()?' y marcar Flexxus con doble toque':''}, pero no cargar.</div>`;
   if(!S.filas.length)h+=`<div class="alert warn">No hay productos para esta carga${cargas[S.idx].modo==='caliente'||cargas[S.idx].modo==='frio'?' (revisá que los productos tengan cargado si son calientes o fríos en SOPE, o pedí que te asignen productos puntuales)':''}.</div>`;
   h+=`<div class="list">`;
+  let lastH=null;
   S.filas.forEach((r,i)=>{
+    if(r.esSub){
+      const md=(cargas[S.idx]||{}).modo,hd=(r.sub||'Sin plan esta semana')+((md==='caliente'||md==='frio'||!r.sub)?'':(r.cal?' · Calientes':' · Fríos'));
+      if(hd!==lastH){h+=`<div class="sec" style="margin:12px 2px 2px">${esc(hd)}</div>`;lastH=hd;}
+    }
     const q=S.quien[r.empresa_id+'||'+norm(r.producto)];
     const hora=q&&q.created_at?new Date(q.created_at).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'';
     const fx=S.flx[flxKey(r)];
@@ -393,7 +456,7 @@ document.addEventListener('click',e=>{
 async function marcarFlexxus(i){
   const r=S.filas[i];if(!r||S.flxBusy)return;
   const k=flxKey(r),ya=!!S.flx[k];
-  if(!ya&&!(r.actual>0)&&!confirm('Este producto todavía no tiene cantidad cargada. ¿Marcarlo igual como pasado a Flexxus?'))return;
+  if(!ya&&!((r.actualTotal!=null?r.actualTotal:r.actual)>0)&&!confirm('Este producto todavía no tiene cantidad cargada. ¿Marcarlo igual como pasado a Flexxus?'))return;
   S.flxBusy=true;
   try{
     await apiPost('carga_registros',{fecha:S.fecha,semana:semanaDe(S.fecha),usuario_id:S.user.id,usuario:S.user.nombre,empresa_id:r.empresa_id,area:r.area,producto:r.producto,clave:'FLEXXUS',cantidad:ya?0:1,anterior:ya?1:0});
@@ -494,7 +557,7 @@ function rellenosDeProducto(p){
   const out=[],vistos=new Set();
   const add=(nombre,kgUd)=>{const k=norm(nombre);if(!k||vistos.has(k))return;vistos.add(k);out.push({nombre:String(nombre),key:k,kgUd});};
   S.cat.prods.forEach(rp=>{
-    if(!rp.vinculo_productos||!esRelP(rp))return;
+    if(!rp.vinculo_productos||!(esRelP(rp)||(!rp.area_id&&/^RELLENO\b/.test(norm(rp.nombre)))))return;
     let v=[];try{v=typeof rp.vinculo_productos==='string'?JSON.parse(rp.vinculo_productos):rp.vinculo_productos;}catch(e){}
     if(!Array.isArray(v))return;
     const l=v.find(x=>x&&x.producto_id===p.id);
@@ -534,19 +597,21 @@ function calcRellenos(rows,empId){
     if(String(r.empresa_id)!==String(empId)||norm(r.area)==='RELLENOS')return;
     const dias=(r.days||[]).map(v=>Number(v)||0);
     if(!dias.some(v=>v>0))return;
-    const p=S.cat.prods.find(x=>x.nombre===r.producto&&String(x.empresa_id)===String(r.empresa_id))||prodDe({producto:r.producto,empresa_id:r.empresa_id});
+    // varias empanadas están duplicadas por nombre (una en el área y otra sin área): se usa la del área de la fila del plan
+    const cands=S.cat.prods.filter(x=>x.nombre===r.producto&&String(x.empresa_id)===String(r.empresa_id));
+    const p=(cands.length>1?cands.find(x=>{const a=S.cat.areas.find(z=>z.id===x.area_id);return !!a&&norm(a.nombre)===norm(r.area);}):null)||cands[0]||prodDe({producto:r.producto,empresa_id:r.empresa_id});
     if(!p)return;
+    const elabP=p.elaboracion||((cands.find(x=>x.elaboracion)||{}).elaboracion)||'';
     if(esJ&&!/RAVIOL|SORRENT/.test(norm(p.nombre+' '+(r.area||''))))return;
     rellenosDeProducto(p).forEach(x=>{
       if(x.kgUd==null)return;
       const rp0=relProd[x.key]||null;
-      const cal=p.elaboracion?p.elaboracion==='caliente':!!(rp0&&rp0.elaboracion==='caliente');
+      const cal=elabP?elabP==='caliente':!!(rp0&&rp0.elaboracion==='caliente');
       const areaNom=r.area||'';
-      const k=x.key;
+      const k=norm(areaNom)+'||'+x.key; // una fila por (área, relleno), como en SOPE
       let g=por[k];
-      if(!g){const tanda=rp0&&parseFloat(rp0.unidades_tanda)>0?parseFloat(rp0.unidades_tanda):0;g=por[k]={key:k,nombre:(rp0&&rp0.nombre)||x.nombre,areas:new Set(),caliente:cal,tanda,dias:[0,0,0,0,0,0,0]};}
+      if(!g){const tanda=rp0&&parseFloat(rp0.unidades_tanda)>0?parseFloat(rp0.unidades_tanda):0;g=por[k]={key:k,rkey:x.key,area:areaNom,nombre:(rp0&&rp0.nombre)||x.nombre,caliente:cal,tanda,dias:[0,0,0,0,0,0,0]};}
       if(cal)g.caliente=true;
-      g.areas.add(areaNom);
       for(let i=0;i<7;i++)g.dias[i]+=dias[i]*x.kgUd;
     });
   });
@@ -585,11 +650,13 @@ function planHtml(){
       const hoyR=dem.lista.map(g=>{let kg=g.red[di+1]||0;if(di===5)kg+=dem.sig[g.key]||0;return {g,kg};}).filter(x=>x.kg>0);
       h+=`<div class="sec">Rellenos a elaborar hoy</div>`;
       if(!hoyR.length)h+=`<div class="alert warn">No hay rellenos para elaborar este día según el plan.</div>`;
-      [['Calientes',true],['Fríos',false]].forEach(([t,cal])=>{
-        const l=hoyR.filter(x=>x.g.caliente===cal).sort((a,b)=>a.g.nombre.localeCompare(b.g.nombre,'es',{numeric:true}));
+      const ordAR=a=>{const i=['PLANETA','BURRITOS','CRIOLLO 13','PIZZETA'].indexOf(norm(a));return i<0?99:i;};
+      const areasHoy=[...new Set(hoyR.map(x=>x.g.area))].sort((a,b)=>ordAR(a)-ordAR(b)||String(a).localeCompare(String(b),'es',{numeric:true}));
+      areasHoy.forEach(ar=>[['Calientes',true],['Fríos',false]].forEach(([t,cal])=>{
+        const l=hoyR.filter(x=>x.g.area===ar&&x.g.caliente===cal).sort((a,b)=>a.g.nombre.localeCompare(b.g.nombre,'es',{numeric:true}));
         if(!l.length)return;
-        h+=`<div class="sec" style="margin-top:8px">${t}</div><div class="list" style="padding-bottom:0">`+l.map(({g,kg})=>`<div class="card pl"><div><b>${esc(g.nombre)}</b><small>${g.tanda>0?fmtN(Math.round(kg/g.tanda*100)/100)+' tandas de '+fmtN(g.tanda)+' kg':'sin tanda definida'} · para ${esc([...g.areas].join(', '))}</small></div><div class="q">${fmtN(kg)}<small>kg</small></div></div>`).join('')+`</div>`;
-      });
+        h+=`<div class="sec" style="margin-top:8px">${esc(ar)} · ${t}</div><div class="list" style="padding-bottom:0">`+l.map(({g,kg})=>`<div class="card pl"><div><b>${esc(g.nombre)}</b><small>${g.tanda>0?fmtN(Math.round(kg/g.tanda*100)/100)+' tandas de '+fmtN(g.tanda)+' kg':'sin tanda definida'}</small></div><div class="q">${fmtN(kg)}<small>kg</small></div></div>`).join('')+`</div>`;
+      }));
     }
     h+=`<div class="sec">${esR?'Producción de empanadas del día':'Producción del día'}</div>`;
     let hay=false;
@@ -605,11 +672,13 @@ function planHtml(){
     if(esR&&dem){
       const sab=dem.lista.some(g=>g.red[0]>0);
       h+=`<div class="sec">Rellenos a elaborar (kg, por día de elaboración)</div><div class="tw"><table class="sm"><thead><tr><th>Relleno</th>${sab?'<th>Sáb ant.</th>':''}${th()}</tr></thead><tbody>`;
-      [['Calientes',true],['Fríos',false]].forEach(([t,cal])=>{
-        const l=dem.lista.filter(g=>g.caliente===cal);if(!l.length)return;
-        h+=`<tr class="ar"><td colspan="${8+(sab?1:0)}">${t}</td></tr>`;
+      const ordAS=a=>{const i=['PLANETA','BURRITOS','CRIOLLO 13','PIZZETA'].indexOf(norm(a));return i<0?99:i;};
+      const areasSem=[...new Set(dem.lista.map(g=>g.area))].sort((a,b)=>ordAS(a)-ordAS(b)||String(a).localeCompare(String(b),'es',{numeric:true}));
+      areasSem.forEach(ar=>[['Calientes',true],['Fríos',false]].forEach(([t,cal])=>{
+        const l=dem.lista.filter(g=>g.area===ar&&g.caliente===cal);if(!l.length)return;
+        h+=`<tr class="ar"><td colspan="${8+(sab?1:0)}">${esc(ar)} · ${t}</td></tr>`;
         l.forEach(g=>{h+=`<tr><td>${esc(g.nombre)}</td>${sab?`<td>${g.red[0]?fmtN(g.red[0]):''}</td>`:''}${[1,2,3,4,5,6,7].map(j=>`<td class="${j-1===di?'hoy':''}">${g.red[j]?fmtN(g.red[j]):''}</td>`).join('')}</tr>`;});
-      });
+      }));
       h+=`</tbody></table></div>`;
     }
     h+=`<div class="sec">${esR?'Producción de empanadas':'Producción'} (por día)</div>`;
@@ -655,22 +724,25 @@ async function persistirValores(items){
   const cambios=[];
   const fresh=await api('produccion_real',`semana=eq.${k}&select=id,datos`);
   const datos=(fresh[0]&&fresh[0].datos)||{};
-  items.forEach(({r,v})=>{
+  items.forEach(({r,v,delta,areas})=>{
     const cod=codigoDe(r);
     const nameKey=rKey(r),key=cod?'ID:'+cod:nameKey;
     const anterior=realArr(datos,r,r.oi)[di]||0;
+    if(delta!=null)v=Math.max(0,Math.round((anterior+delta)*1000)/1000);
     const arr=Array.isArray(datos[key])?[...datos[key]]:Array(7).fill(0);while(arr.length<7)arr.push(0);
     arr[di]=v;datos[key]=arr;
     // si el mismo día estaba cargado bajo una clave vieja, se anula para que no tape el valor nuevo
     if(key!==nameKey&&Array.isArray(datos[nameKey])&&datos[nameKey][di]){const a2=[...datos[nameKey]];a2[di]=0;datos[nameKey]=a2;}
     if(r.oi!=null&&Array.isArray(datos[r.oi])&&datos[r.oi][di]){const a3=[...datos[r.oi]];a3[di]=0;datos[r.oi]=a3;}
-    cambios.push({r,v,anterior,clave:key});
+    cambios.push({r,v,anterior,clave:key,areas});
   });
   if(fresh.length)await apiPatch('produccion_real',`semana=eq.${k}`,{datos,updated_at:new Date().toISOString()});
   else await apiPost('produccion_real',{semana:k,datos,updated_at:new Date().toISOString()});
   const avisos=[];
   try{
-    await apiPost('carga_registros',cambios.map(c=>({fecha:f,semana:k,usuario_id:S.user.id,usuario:S.user.nombre,empresa_id:c.r.empresa_id,area:c.r.area,producto:c.r.producto,clave:c.clave,cantidad:c.v,anterior:c.anterior})));
+    const regsN=cambios.map(c=>({fecha:f,semana:k,usuario_id:S.user.id,usuario:S.user.nombre,empresa_id:c.r.empresa_id,area:c.r.area,producto:c.r.producto,clave:c.clave,cantidad:c.v,anterior:c.anterior}));
+    cambios.forEach(c=>(c.areas||[]).forEach(a=>regsN.push({fecha:f,semana:k,usuario_id:S.user.id,usuario:S.user.nombre,empresa_id:c.r.empresa_id,area:c.r.area,producto:c.r.producto,clave:'AREA:'+a.sub,cantidad:a.v,anterior:a.ant})));
+    await apiPost('carga_registros',regsN);
   }catch(e){avisos.push('registro');}
   if(f===hoy()){for(const c of cambios){try{await syncStock(c.r,c.v);}catch(e){if(!avisos.includes('stock'))avisos.push('stock');}}}
   return avisos;
@@ -680,7 +752,7 @@ async function guardar(){
   const idxs=Object.keys(S.dirty).map(Number);if(!idxs.length||S.guardando)return;
   S.guardando=true;$('btnsave').innerHTML='<span class="spin"></span>';$('btnsave').disabled=true;
   let avisos=[];
-  try{avisos=await persistirValores(idxs.map(i=>({r:S.filas[i],v:S.dirty[i]})));}
+  try{avisos=await persistirValores(armarItemsGuardado(idxs));}
   catch(e){
     S.guardando=false;$('btnsave').textContent='Guardar';actualizarPie();
     toast('No se pudo guardar: '+String(e.message||e).slice(0,120),true);return;
