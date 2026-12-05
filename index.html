@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.393</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.399</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1813,6 +1813,19 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
       </div>
       <div class="planilla-info" id="pi-tapas" style="display:none">Lo planificado para hoy del área Tapas (Joselito): cantidad planificada, cajones (planificado ÷ unidades por cajón de ESE producto — se configura con el lápiz, cada producto puede tener un número distinto), fecha de envase (hoy) y fecha de vencimiento según los días cargados en Configuración &gt; Productos. Si a un producto le falta configurar las unidades por cajón, esa celda avisa en vez de inventar un número. "Real" y "Dif." quedan en blanco para completar a mano.</div>
       <button class="btn btn-primary" style="width:100%" onclick="imprimirPlanillaTapas()"><i class="ti ti-printer"></i> Imprimir</button>
+    </div>
+    <div class="grid-card" style="padding:1.25rem;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <i class="ti ti-ruler-measure" style="font-size:20px;color:var(--amber)"></i>
+        <div class="planilla-title" id="pt-rollos" onclick="renombrarPlanilla('rollos','Rollos Jamón y Panceta (RE.01)')" title="Click para cambiar el nombre">Rollos Jamón y Panceta (RE.01)</div>
+        <button class="btn btn-xs" onclick="togglePlanillaInfo('rollos')" title="Ver descripción"><i class="ti ti-help"></i></button>
+      </div>
+      <div class="planilla-info" id="pi-rollos" style="display:none">Control de producción de rollos (planilla RE.01): fecha, rollos a producir (se completa solo con lo planificado ese día en Planificación), hora inicio/fin, lotes de mozzarella, ciruelas y jamón/panceta, desperdicio y pesos de rollito para completar a mano. Si el rollo tiene cargados los rollos que salen por tupper ("Unidades por tanda" en Recetas, o "Caj/tanda" en Configuración > Productos), genera una zona de producción por cada tupper (plan del día ÷ rollos por tupper, con Nº de tupper y cantidad). Si el producto no tiene ese dato o no hay plan, imprime los bloques en blanco que elijas.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--text2)">
+        <input type="date" id="rol-fecha-planilla" style="flex:1 1 100%;min-width:0">
+        <span title="Solo si el producto no tiene rollos por tupper cargados">Bloques</span><input type="number" id="rol-bloques-planilla" value="2" min="1" max="10" style="width:52px">
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="imprimirPlanillaRollos()"><i class="ti ti-printer"></i> Imprimir</button>
     </div>
   </div>
 </div>
@@ -22357,6 +22370,7 @@ const PLANILLA_SLUGS=[
   {slug:'distribucion_planeta',defecto:'Distribución Planeta'},
   {slug:'consumo_mp',defecto:'Consumo de MP Semanal'},
   {slug:'tapas',defecto:'Producción de Tapas'},
+  {slug:'rollos',defecto:'Rollos Jamón y Panceta (RE.01)'},
 ];
 let planillaNombres={}; // slug -> nombre custom (solo los que el usuario cambió)
 let planillaNombresCargados=false;
@@ -22381,6 +22395,7 @@ function renderPlanillaTitles(){
   });
 }
 async function initPlanillas(){
+  const rf=document.getElementById('rol-fecha-planilla');if(rf&&!rf.value)rf.value=hoyLocal();
   await cargarPlanillaNombres();
   renderPlanillaTitles();
 }
@@ -22651,6 +22666,125 @@ async function imprimirPlanillaTapas(){
   setTimeout(()=>URL.revokeObjectURL(url),15000);
   if(!w)alert('Habilitá popups para este sitio para imprimir.');
 }
+
+// ── Planilla "Rollos Jamón y Panceta" RE.01 (v4.395): se imprime desde Planillas. Los rollos ya son productos comunes
+// (Planificación / Producción Real); acá solo está la hoja de control en papel: fecha, "rollos a producir" (del plan de ese día),
+// lotes, tiempos, desperdicio, pesos de rollito y T°. Sin guardado propio ni tablas nuevas.
+const ROL_MIN=40,ROL_MAX=50,ROL_OPT=45; // "PESO DE ROLLITO J 40-50 g. ÓPTIMO 45 g"
+const rolP2=n=>String(n).padStart(2,'0');
+function rolYmd(d){return d.getFullYear()+'-'+rolP2(d.getMonth()+1)+'-'+rolP2(d.getDate());}
+function rolLunesDe(ymd){const d=new Date(ymd+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return rolYmd(d);}
+function rolDdmm(ymd){const p=ymd.split('-');return p[2]+'/'+p[1];}
+function rolDiaIdx(ymd){return (new Date(ymd+'T00:00:00').getDay()+6)%7;}
+function rolEsRollo(n){return /(^| )ROLL(O|ITO)S?( |$)/.test(normTxt(n));}
+function rolNum(v){if(v==null||v==='')return null;const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null;}
+function rolFmt(n,d){return n==null||!isFinite(n)?'':n.toLocaleString('es-AR',{maximumFractionDigits:d==null?1:d});}
+function rolTipo(nombre){const n=normTxt(nombre);return /PANCETA/.test(n)?'PM':(/JAMON/.test(n)?'JAMON':'');}
+function rolBloqueHtml(r){
+  const e=remEsc,t=v=>v==null||v===''?'':e(String(v));
+  const cel=(a)=>{const arr=Array.isArray(a)?a:[];const n=Math.max(16,Math.ceil(arr.length/16)*16);let h='';
+    for(let i=0;i<n;i+=16){h+='<tr>'+Array.from({length:16},(_,j)=>{const v=arr[i+j];const fuera=v!=null&&(v<ROL_MIN||v>ROL_MAX);return `<td class="pc${fuera?' fu':''}">${v!=null?e(String(v).replace('.',',')):''}</td>`;}).join('')+'</tr>';}
+    return h;};
+  const tmp=Array.isArray(r.temperaturas)?r.temperaturas:[];
+  return `<div class="blk"><div class="bt">CONTROL PRODUCCION</div>
+  <table class="g"><tr class="h"><td>FECHA</td><td>HORA INICIO</td><td>HORA FINAL</td><td>EQUIPO MESADA</td><td colspan="2">ROLLOS A PRODUCIR</td><td>OPERARIO corte muzza</td><td>CANT. OPERARIOS</td></tr>
+  <tr class="v"><td>${t(r.fecha?rolDdmm(r.fecha):'')}</td><td>${t((r.hora_inicio||'').slice(0,5))}</td><td>${t((r.hora_fin||'').slice(0,5))}</td><td>${t(r.equipo)}</td><td colspan="2" style="padding:0"><table class="sp"><tr><td><i>PLAN</i><br>${t(r.rollos_producir!=null?rolFmt(Number(r.rollos_producir),0):'')}</td><td><i>PROD. REAL</i><br>&nbsp;</td></tr></table></td><td>${t(r.operario)}</td><td>${t(r.cant_operarios)}</td></tr>
+  <tr class="h"><td>TUPPER Nº</td><td>JAMON / PM</td><td>LOTE MOZZARELLA</td><td>LOTE CIRUELAS</td><td>LOTE JAMON/PANCETA</td><td>HORA INICIO TUPPER</td><td>HORA FIN TUPPER</td><td>PESO DESPERDICIO MUZZA</td></tr>
+  <tr class="v"><td>${t(r.tupper)}</td><td>${r.tipo?(r.tipo==='PM'?'PM':'JAMON'):t(r.tipoSug||'')}</td><td>${t(r.lote_muzza)}</td><td>${t(r.lote_ciruelas)}</td><td>${t(r.lote_jamon_panceta)}</td><td>${t((r.hora_inicio_tupper||'').slice(0,5))}</td><td>${t((r.hora_fin_tupper||'').slice(0,5))}</td><td>${t(r.desp_muzza)}</td></tr>
+  <tr class="h"><td colspan="7" style="text-align:right">PESO DESPERDICIO JAMON/PANCETA</td><td>${t(r.desp_jamon_panceta)}</td></tr></table>
+  <div class="ct">CONTROL DE CALIDAD ROLLITOS JAMON Y MUZZARELLA : PESO TOTAL EN MESADA <span>(rollito ${ROL_MIN}-${ROL_MAX} g, óptimo ${ROL_OPT} g)</span></div>
+  <table class="g pt2"><tbody><tr><td class="pl">Control nº 1</td><td style="padding:0"><table class="in">${cel(r.pesos1)}</table></td></tr><tr><td class="pl">Control nº 2</td><td style="padding:0"><table class="in">${cel(r.pesos2)}</table></td></tr>
+  <tr><td class="pl">T° (3 al azar: abajo, medio, arriba)</td><td class="obs">${tmp.map(x=>t(x)+' °C').join('   ·   ')}</td></tr>
+  <tr><td class="pl">AJUSTE MATRIZ MUZZARELLA</td><td class="obs">${t(r.ajuste_matriz)}</td></tr>
+  <tr><td class="pl">OBSERVACIONES</td><td class="obs">${t(r.observaciones)}</td></tr></tbody></table></div>`;
+}
+async function imprimirPlanillaRollos(){
+  const fEl=document.getElementById('rol-fecha-planilla');
+  const fSel=(fEl&&fEl.value)||hoyLocal();
+  const nBl=Math.max(1,Math.min(10,parseInt((document.getElementById('rol-bloques-planilla')||{}).value)||2));
+  let prods=[];
+  try{
+    if(!st.Pr.length||!st.A.length){const[ar,pr]=await Promise.all([get('areas','order=nombre.asc'),get('productos','order=nombre.asc')]);st.A=ar||[];st.Pr=pr||[];}
+    const lunes=rolLunesDe(fSel),di=rolDiaIdx(fSel);
+    const pl=await get('planes',`semana=eq.${lunes}&select=filas`);
+    const filas=(pl[0]&&pl[0].filas)||[];
+    const mapa={};
+    filas.filter(r=>rolEsRollo(r.producto)).forEach(r=>{
+      const k=String(r.empresa_id)+'||'+normTxt(r.producto);
+      if(!mapa[k])mapa[k]={nombre:r.producto,q:0};
+      mapa[k].q+=Number((r.days||[])[di])||0;
+    });
+    prods=Object.values(mapa);
+    // productos de rollo cargados que no estén en el plan de esa semana (sin repetir nombres)
+    st.Pr.filter(p=>rolEsRollo(p.nombre)).forEach(p=>{
+      if(!prods.some(x=>normTxt(x.nombre)===normTxt(p.nombre)))prods.push({nombre:p.nombre,q:0});
+    });
+  }catch(e){console.error('Planilla rollos: no pude leer el plan',e);}
+  if(!prods.length)prods=[{nombre:'Rollo de jamón y queso',q:0},{nombre:'Rollo de panceta',q:0}];
+  prods.sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  // Cantidad por tupper = "Caj/tanda" del producto (Configuración > Productos) o, si no hay, "Unidades por tanda" de su receta.
+  // Plan del día ÷ tupper (redondeado hacia arriba) = cantidad de zonas de producción; cada una con su Nº de tupper
+  // y los rollos que le tocan (el último lleva el resto).
+  prods.forEach(p=>{
+    const cop=st.Pr.filter(x=>normTxt(x.nombre)===normTxt(p.nombre));
+    let t=cop.map(x=>parseFloat(x.unidades_tanda)).find(v=>v>0);
+    if(!t){ // si no está en Configuración, "Unidades por tanda" de la receta del producto (Recetas)
+      for(const x of cop){
+        let k='';try{k=simEqRecKey(x);}catch(e){}
+        const v=Number((st.RecTanda||{})[k]||(st.RecTanda||{})[x.nombre]||0);
+        if(v>1){t=v;break;}
+      }
+    }
+    p.tupper=t||0;
+  });
+  const sinTupper=prods.filter(p=>p.q>0&&!(p.tupper>0));
+  if(sinTupper.length&&!confirm('Estos rollos no tienen cargada la cantidad por tupper, así que se imprime el total en un solo bloque:\n\n'+sinTupper.map(p=>'· '+p.nombre).join('\n')+'\n\nCargala en Recetas ("Unidades por tanda") o en Configuración > Productos ("Caj/tanda").\n\n¿Imprimir igual?'))return;
+  const conPlan=prods.filter(p=>p.q>0);
+  const lista=conPlan.length?conPlan:prods; // si ese día no hay plan de rollos, hojas en blanco de todos
+  const bloques=[];
+  lista.forEach(p=>{
+    const tipo=rolTipo(p.nombre)==='PM'?'PM':'JAMON';
+    if(p.q>0&&p.tupper>0){
+      const n=Math.ceil(p.q/p.tupper-1e-9);
+      for(let i=0;i<n;i++){
+        const cant=(i<n-1)?p.tupper:Math.round((p.q-p.tupper*(n-1))*100)/100;
+        bloques.push({fecha:fSel,producto:p.nombre,rollos_producir:cant,tupper:i+1,tipoSug:tipo});
+      }
+    }else{
+      for(let i=0;i<nBl;i++)bloques.push({fecha:fSel,producto:p.nombre,rollos_producir:(i===0&&p.q)?p.q:null,tipoSug:tipo});
+    }
+  });
+  const ahora=new Date();
+  const impr=`${rolP2(ahora.getDate())}/${rolP2(ahora.getMonth()+1)}/${ahora.getFullYear()} ${rolP2(ahora.getHours())}:${rolP2(ahora.getMinutes())}`;
+  const cuerpo=bloques.map(b=>`<div class="pr"><div class="prod">${remEsc(b.producto)}</div>${rolBloqueHtml(b)}</div>`).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Planilla RE.01 — Rollos — ${rolDdmm(fSel)}</title><style>
+    *{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:10pt;padding:6mm}
+    .cab{display:grid;grid-template-columns:30% 1fr 20%;border:1px solid #333;margin-bottom:5px}.cab>div{padding:5px 8px;text-align:center;border-right:1px solid #333;font-weight:700}.cab>div:last-child{border-right:0}
+    .cab .t{font-size:13pt}.cab small{display:block;font-weight:400;font-size:8pt}
+    .lim{border:1px solid #333;font-size:8pt;padding:3px 6px;margin-bottom:6px}
+    .pr{page-break-inside:avoid;margin-bottom:8px}.prod{font-size:8.5pt;color:#555;margin-bottom:2px}
+    .bt{font-weight:700;text-align:center;font-size:11pt;margin:2px 0}
+    table{border-collapse:collapse;width:100%}table.g td{border:1px solid #333;padding:3px 4px;font-size:8.5pt}
+    tr.h td{font-weight:700;text-align:center;font-size:7.5pt;background:#f3f3f3}tr.v td{height:22px;text-align:center;font-size:10pt}
+    table.sp{width:100%;height:100%}table.sp td{border:0!important;border-right:1px solid #333!important;width:50%;height:34px;padding:1px 3px!important;vertical-align:top;text-align:center;font-size:10pt}table.sp td:last-child{border-right:0!important}table.sp i{font-style:normal;font-size:6.5pt;font-weight:700;color:#555}
+    .ct{font-weight:700;font-size:8pt;text-align:center;margin:5px 0 2px}.ct span{font-weight:400}
+    table.pt{display:none}table.in{width:100%}table.in td{border:1px solid #333;height:20px;text-align:center;font-size:10pt;width:6.25%}.fu{color:#c00;font-weight:700}
+    td.pl{width:14%;font-size:8pt;font-weight:700;vertical-align:middle}td.obs{height:22px;font-size:9pt}
+    @media print{@page{size:A4 landscape;margin:6mm}body{padding:0}}
+  </style></head><body>
+  <div class="cab"><div>PLANETA EMPANADA<small>J. MANUEL DE ROSAS 3685</small></div><div class="t">CONTROL PRODUCCION ROLLOS JAMON Y PANCETA<small>Control del tupper rollitos jamón y muzzarella / panceta muzzarella y ciruela</small></div><div>PRODUCCION<small>RE.01</small></div></div>
+  <div class="lim"><b>LÍMITE de aceptación:</b> Bastón muzzarella 30 g ideal (28 g se acepta), menor a 28 g se rechaza · Feta de jamón 15 g (menor a 10 g se rechaza, destino tupper para recorte) · Feta de panceta 14 g (menor a 14 g se rechaza, destino tupper para recorte) · Control de T°: registrar 3 T° al azar del tupper (filas abajo, medio, arriba) · Peso de rollito J ${ROL_MIN}-${ROL_MAX} g, óptimo ${ROL_OPT} g</div>
+  ${cuerpo}
+  <div style="font-size:7.5pt;color:#777;margin-top:4px">Impreso: ${impr} · SOPE</div>
+  <script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script></body></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const w=window.open(url,'_blank');
+  setTimeout(()=>URL.revokeObjectURL(url),15000);
+  if(!w)alert('Habilitá popups para este sitio para imprimir.');
+}
+
+
 function togglePlanillaInfo(slug){
   const el=document.getElementById('pi-'+slug);
   if(el)el.style.display=el.style.display==='none'?'block':'none';
