@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.400</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.402</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1754,6 +1754,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
   <div style="display:flex;gap:0;border-bottom:.5px solid var(--border);margin-bottom:1.25rem">
     <button class="proy-tab active" id="comestab-lista" onclick="comesIrVista('lista')"><i class="ti ti-clipboard-list"></i> Lista del día</button>
     <button class="proy-tab" id="comestab-personas" onclick="comesIrVista('personas')"><i class="ti ti-users"></i> Personas</button>
+    <button class="proy-tab" id="comestab-menu" onclick="comesIrVista('menu')"><i class="ti ti-chef-hat"></i> Menú</button>
   </div>
   <div id="comes-content"><div class="empty"><span class="spinner spinner-dark"></span></div></div>
 </div>
@@ -21489,7 +21490,7 @@ const ACC_PARTES={
   ped:[['recibidos','Recibidos','ptab-recibidos'],['consolidado','Consolidado','ptab-consolidado'],['locales','Pedidos de locales','ptab-locales'],['sucursales','Sucursales','ptab-sucursales']],
   etq:[['nueva','Nueva caja','etab-nueva'],['pend','Pendientes de imprimir','etab-pend'],['stock','Stock congelado','etab-stock']],
   rem:[['subir','Subir remito','remtab-subir'],['historial','Historial','remtab-historial'],['envios','Envío a locales','remtab-envios'],['difped','Entrega vs pedido','remtab-difped'],['config','Configuración remitos','remtab-config']],
-  comes:[['lista','Lista del día','comestab-lista'],['personas','Personas','comestab-personas']]
+  comes:[['lista','Lista del día','comestab-lista'],['personas','Personas','comestab-personas'],['menu','Menú','comestab-menu']]
 };
 // permisos[area] = 'ver'|'editar' (formato viejo) o {nivel, partes:[claves]|null, niveles:{parte:'ver'|'editar'}}
 // partes null = el área completa; niveles (opcional) = nivel propio de cada parte (si falta, todas usan `nivel`).
@@ -22698,8 +22699,8 @@ function rolBloqueHtml(r){
   return `<div class="blk"><div class="bt">CONTROL PRODUCCION</div>
   <table class="g"><tr class="h"><td>FECHA</td><td>HORA INICIO</td><td>HORA FINAL</td><td>EQUIPO MESADA</td><td colspan="2">ROLLOS A PRODUCIR</td><td>OPERARIO corte muzza</td><td>CANT. OPERARIOS</td></tr>
   <tr class="v"><td>${t(r.fecha?rolDdmm(r.fecha):'')}</td><td>${t((r.hora_inicio||'').slice(0,5))}</td><td>${t((r.hora_fin||'').slice(0,5))}</td><td>${t(r.equipo)}</td><td colspan="2" style="padding:0"><table class="sp"><tr><td><i>PLAN</i><br>${t(r.rollos_producir!=null?rolFmt(Number(r.rollos_producir),0):'')}</td><td><i>PROD. REAL</i><br>&nbsp;</td></tr></table></td><td>${t(r.operario)}</td><td>${t(r.cant_operarios)}</td></tr>
-  <tr class="h"><td>TUPPER Nº</td><td>JAMON / PM</td><td>LOTE MOZZARELLA</td><td>LOTE CIRUELAS</td><td>LOTE JAMON/PANCETA</td><td>HORA INICIO TUPPER</td><td>HORA FIN TUPPER</td><td>PESO DESPERDICIO MUZZA</td></tr>
-  <tr class="v"><td>${t(r.tupper)}</td><td>${r.tipo?(r.tipo==='PM'?'PM':'JAMON'):t(r.tipoSug||'')}</td><td>${t(r.lote_muzza)}</td><td>${t(r.lote_ciruelas)}</td><td>${t(r.lote_jamon_panceta)}</td><td>${t((r.hora_inicio_tupper||'').slice(0,5))}</td><td>${t((r.hora_fin_tupper||'').slice(0,5))}</td><td>${t(r.desp_muzza)}</td></tr>
+  <tr class="h"><td>TUPPER Nº</td><td>JAMON / PANCETA</td><td>LOTE MOZZARELLA</td><td>LOTE CIRUELAS</td><td>LOTE JAMON/PANCETA</td><td>HORA INICIO TUPPER</td><td>HORA FIN TUPPER</td><td>PESO DESPERDICIO MUZZA</td></tr>
+  <tr class="v"><td>${t(r.tupper)}</td><td>${(r.tipo||r.tipoSug)==='PM'?'PANCETA':(r.tipo||r.tipoSug?'JAMON':'')}</td><td>${t(r.lote_muzza)}</td><td>${t(r.lote_ciruelas)}</td><td>${t(r.lote_jamon_panceta)}</td><td>${t((r.hora_inicio_tupper||'').slice(0,5))}</td><td>${t((r.hora_fin_tupper||'').slice(0,5))}</td><td>${t(r.desp_muzza)}</td></tr>
   <tr class="h"><td colspan="7" style="text-align:right">PESO DESPERDICIO JAMON/PANCETA</td><td>${t(r.desp_jamon_panceta)}</td></tr></table>
   <div class="ct">CONTROL DE CALIDAD ROLLITOS JAMON Y MUZZARELLA : PESO TOTAL EN MESADA <span>(rollito ${ROL_MIN}-${ROL_MAX} g, óptimo ${ROL_OPT} g)</span></div>
   <table class="g pt2"><tbody><tr><td class="pl">Control nº 1</td><td style="padding:0"><table class="in">${cel(r.pesos1)}</table></td></tr><tr><td class="pl">Control nº 2</td><td style="padding:0"><table class="in">${cel(r.pesos2)}</table></td></tr>
@@ -24279,6 +24280,7 @@ function comesIrVista(v){
   comesVista=v;
   document.getElementById('comestab-lista').classList.toggle('active',v==='lista');
   document.getElementById('comestab-personas').classList.toggle('active',v==='personas');
+  document.getElementById('comestab-menu').classList.toggle('active',v==='menu');
   comesRender();
 }
 
@@ -24286,6 +24288,7 @@ function comesRender(){
   const el=document.getElementById('comes-content');
   if(!el)return;
   if(comesVista==='lista')comesRenderLista();
+  else if(comesVista==='menu')comesMenuRender();
   else comesRenderPersonas();
 }
 
@@ -24454,6 +24457,195 @@ async function comesEliminarUsuario(id,nombre){
     comesUsuarios=comesUsuarios.filter(u=>u.id!==id);
     comesRenderListaPersonas();
   }catch(e){alert('Error al eliminar: '+e.message);console.error(e)}
+}
+
+// ── MENÚ SEMANAL de "A comer" (v4.401): "el menú semanal, por los días y qué vamos a comer, y en una parte que se pueda
+// configurar las opciones de comida". Se arma acá (lunes a sábado: tildás cuáles de las opciones configuradas hay cada día,
+// más una nota libre) y la app del celular solo lo MUESTRA (nadie elige: se ve lo configurado para esa semana).
+// Tablas: comeda_opciones (lista de opciones) y comeda_menu (una fila por día, id = fecha, opciones = nombres elegidos).
+const COMES_MENU_SQL=`create table if not exists comeda_opciones (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  orden integer default 0,
+  activo boolean default true,
+  created_at timestamptz default now()
+);
+create table if not exists comeda_menu (
+  id text primary key,
+  fecha date not null,
+  opciones jsonb default '[]'::jsonb,
+  nota text,
+  updated_at timestamptz default now()
+);`;
+const COMES_MENU_RLS='alter table comeda_opciones disable row level security;\nalter table comeda_menu disable row level security;';
+const COMES_DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+let comesMenuLunes=null;
+let comesOpciones=[];
+let comesMenuDias={};
+let comesMenuErr='';
+const comesYmd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function comesMenuFecha(i){const d=new Date(comesMenuLunes+'T00:00:00');d.setDate(d.getDate()+i);return comesYmd(d);}
+const comesDdmm=y=>y.slice(8,10)+'/'+y.slice(5,7);
+const comesQ=n=>encodeURIComponent(n).replace(/'/g,'%27');
+async function comesMenuCargar(){
+  if(!comesMenuLunes)comesMenuLunes=wk(new Date());
+  comesMenuErr='';
+  try{comesOpciones=await get('comeda_opciones','order=orden.asc,nombre.asc');}catch(e){comesOpciones=[];comesMenuErr=String((e&&e.message)||e);}
+  comesMenuDias={};
+  try{
+    const f=await get('comeda_menu',`fecha=gte.${comesMenuFecha(0)}&fecha=lte.${comesMenuFecha(5)}`);
+    f.forEach(r=>{comesMenuDias[r.fecha]={id:r.id,fecha:r.fecha,opciones:Array.isArray(r.opciones)?r.opciones:[],nota:r.nota||''};});
+  }catch(e){if(!comesMenuErr)comesMenuErr=String((e&&e.message)||e);}
+}
+async function comesMenuRender(){
+  const el=document.getElementById('comes-content');if(!el)return;
+  el.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span></div>';
+  await comesMenuCargar();
+  if(comesVista!=='menu')return;
+  comesMenuPintar();
+}
+function comesMenuBanner(){
+  const t=comesMenuErr;if(!t)return'';
+  const falta=/PGRST205|42P01|Could not find the table|does not exist|schema cache|42501|row-level/i.test(t);
+  if(!falta)return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>No se pudo leer el menú.</b><div style="margin-top:6px;font-size:12px;color:var(--text2)">${comesEsc(t.slice(0,300))}</div></div>`;
+  const pre='background:var(--bg2);padding:10px;border-radius:6px;overflow:auto;font-size:12px;margin:4px 0';
+  return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>Falta crear las tablas del menú en Supabase.</b> Corré este SQL en el SQL Editor (en dos pasos) y después tocá actualizar.
+    <div style="margin-top:8px;font-size:12px;color:var(--text2)">Paso 1 — tablas:</div><pre style="${pre}">${comesEsc(COMES_MENU_SQL)}</pre>
+    <div style="font-size:12px;color:var(--text2)">Paso 2 — sin RLS (las dos líneas juntas, solas):</div><pre style="${pre}">${comesEsc(COMES_MENU_RLS)}</pre></div>`;
+}
+function comesMenuPintar(){
+  const el=document.getElementById('comes-content');if(!el)return;
+  const IN='padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
+  const hoy=hoyLocal();
+  const activas=comesOpciones.filter(o=>o.activo!==false);
+  let dias='';
+  for(let i=0;i<6;i++){
+    const f=comesMenuFecha(i);const d=comesMenuDias[f]||{opciones:[],nota:''};
+    const nombres=activas.map(o=>o.nombre);
+    d.opciones.forEach(n=>{if(!nombres.includes(n))nombres.push(n);}); // elegidas que ya no están activas se siguen viendo
+    const chips=nombres.length?nombres.map(n=>{
+      const on=d.opciones.includes(n);
+      return `<button class="btn btn-sm${on?' btn-primary':''}" style="margin:0 6px 6px 0" onclick="comesMenuToggle('${f}',decodeURIComponent('${comesQ(n)}'))">${on?'<i class="ti ti-check"></i> ':''}${comesEsc(n)}</button>`;
+    }).join(''):'<span style="font-size:12px;color:var(--text3)">Primero cargá opciones abajo, en "Opciones de comida".</span>';
+    dias+=`<div class="grid-card" style="padding:12px 14px;${f===hoy?'border-color:var(--blue)':''}">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><b style="font-size:14px">${COMES_DIAS[i]}</b><span style="font-size:12px;color:var(--text2)">${comesDdmm(f)}${f===hoy?' · hoy':''}</span></div>
+      <div>${chips}</div>
+      <input type="text" value="${comesEsc(d.nota)}" placeholder="Nota (ej. postre, sin sal...)" onchange="comesMenuNota('${f}',this.value)" style="${IN};width:100%;margin-top:4px"/>
+    </div>`;
+  }
+  const lista=comesOpciones.length?comesOpciones.map(o=>`<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:.5px solid var(--border)">
+      <input type="text" value="${comesEsc(o.nombre)}" onchange="comesOpcionNombre('${o.id}',this.value)" style="${IN};flex:1;min-width:140px"/>
+      <label style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:4px;white-space:nowrap" title="Si la desactivás, deja de ofrecerse para tildar (los días ya armados la conservan)"><input type="checkbox" ${o.activo!==false?'checked':''} onchange="comesOpcionActivo('${o.id}',this.checked)"/> Activa</label>
+      <button class="btn btn-xs btn-danger" onclick="comesOpcionEliminar('${o.id}')"><i class="ti ti-trash"></i></button>
+    </div>`).join(''):'<div style="font-size:12px;color:var(--text3);padding:6px 0">Todavía no cargaste ninguna opción.</div>';
+  el.innerHTML=`${comesMenuBanner()}
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
+      <button class="btn btn-sm" onclick="comesMenuSemana(-1)"><i class="ti ti-chevron-left"></i></button>
+      <b style="font-size:14px">Semana del ${comesDdmm(comesMenuFecha(0))} al ${comesDdmm(comesMenuFecha(5))}</b>
+      <button class="btn btn-sm" onclick="comesMenuSemana(1)"><i class="ti ti-chevron-right"></i></button>
+      <button class="btn btn-sm" onclick="comesMenuSemana(0)">Esta semana</button>
+      <button class="btn btn-sm" onclick="comesMenuCopiar()" title="Copia a los días vacíos de esta semana lo de la semana anterior"><i class="ti ti-copy"></i> Copiar semana anterior</button>
+      <button class="btn btn-pdf btn-sm" onclick="comesMenuImprimir()"><i class="ti ti-printer"></i> Imprimir menú</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-bottom:1.5rem">${dias}</div>
+    <div class="grid-card" style="padding:14px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:4px"><i class="ti ti-settings"></i> Opciones de comida</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Lista de platos que podés tildar en cada día. Se pueden renombrar, desactivar o borrar.</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <input type="text" id="comes-op-nueva" placeholder="Nueva opción (ej. Milanesa con puré)" onkeydown="if(event.key==='Enter')comesOpcionAgregar()" style="${IN};flex:1;min-width:200px"/>
+        <button class="btn btn-primary btn-sm" onclick="comesOpcionAgregar()"><i class="ti ti-plus"></i> Agregar</button>
+      </div>
+      ${lista}
+    </div>`;
+}
+function comesMenuSemana(n){
+  comesMenuLunes=n===0?wk(new Date()):addW(comesMenuLunes||wk(new Date()),n);
+  comesMenuRender();
+}
+async function comesMenuGuardarDia(f){
+  const d=comesMenuDias[f];
+  await upsert('comeda_menu',{id:f,fecha:f,opciones:d.opciones,nota:d.nota||null,updated_at:new Date().toISOString()});
+}
+async function comesMenuToggle(f,nombre){
+  const d=comesMenuDias[f]||(comesMenuDias[f]={id:f,fecha:f,opciones:[],nota:''});
+  const ant=d.opciones.slice();
+  d.opciones=d.opciones.includes(nombre)?d.opciones.filter(x=>x!==nombre):d.opciones.concat(nombre);
+  comesMenuPintar();
+  try{await comesMenuGuardarDia(f);}catch(e){d.opciones=ant;comesMenuPintar();alert('No pude guardar el menú. ¿Corriste el SQL de las tablas?\n\n'+e.message);}
+}
+async function comesMenuNota(f,v){
+  const d=comesMenuDias[f]||(comesMenuDias[f]={id:f,fecha:f,opciones:[],nota:''});
+  const ant=d.nota;d.nota=(v||'').trim();
+  try{await comesMenuGuardarDia(f);}catch(e){d.nota=ant;comesMenuPintar();alert('No pude guardar la nota.\n\n'+e.message);}
+}
+async function comesMenuCopiar(){
+  const ant=addW(comesMenuLunes,-1);
+  const d0=new Date(ant+'T00:00:00');
+  const filas=[];
+  try{
+    const prev=await get('comeda_menu',`fecha=gte.${ant}&fecha=lte.${comesYmd(new Date(d0.getTime()+5*86400000+3600000*3))}`);
+    prev.forEach(r=>{
+      const idx=Math.round((new Date(r.fecha+'T00:00:00')-d0)/86400000);
+      if(idx<0||idx>5)return;
+      const f=comesMenuFecha(idx);const cur=comesMenuDias[f];
+      if(cur&&(cur.opciones.length||cur.nota))return; // no pisa días ya armados
+      const op=Array.isArray(r.opciones)?r.opciones:[];
+      if(!op.length&&!r.nota)return;
+      filas.push({id:f,fecha:f,opciones:op,nota:r.nota||null,updated_at:new Date().toISOString()});
+    });
+  }catch(e){alert('No pude leer la semana anterior.\n\n'+e.message);return;}
+  if(!filas.length){alert('No hay nada para copiar (la semana anterior está vacía o todos los días de ésta ya tienen menú).');return;}
+  try{await upsert('comeda_menu',filas);}catch(e){alert('No pude guardar.\n\n'+e.message);return;}
+  comesMenuRender();
+}
+async function comesOpcionAgregar(){
+  const el=document.getElementById('comes-op-nueva');const n=(el.value||'').trim();
+  if(!n)return;
+  if(comesOpciones.some(o=>normTxt(o.nombre)===normTxt(n))){alert('Ya existe esa opción.');return;}
+  try{
+    const orden=comesOpciones.reduce((m,o)=>Math.max(m,o.orden||0),0)+1;
+    const[nuevo]=await ins('comeda_opciones',{nombre:n,orden,activo:true});
+    comesOpciones.push(nuevo);comesMenuErr='';comesMenuPintar();
+    const e2=document.getElementById('comes-op-nueva');if(e2)e2.focus();
+  }catch(e){alert('No pude agregar la opción. ¿Corriste el SQL de las tablas?\n\n'+e.message);}
+}
+async function comesOpcionNombre(id,v){
+  const o=comesOpciones.find(x=>x.id===id);const n=(v||'').trim();
+  if(!o||!n||n===o.nombre){comesMenuPintar();return;}
+  try{await pat('comeda_opciones',id,{nombre:n});o.nombre=n;}catch(e){alert('No pude guardar.\n\n'+e.message);}
+  comesMenuPintar();
+}
+async function comesOpcionActivo(id,v){
+  const o=comesOpciones.find(x=>x.id===id);if(!o)return;
+  try{await pat('comeda_opciones',id,{activo:!!v});o.activo=!!v;}catch(e){alert('No pude guardar.\n\n'+e.message);}
+  comesMenuPintar();
+}
+async function comesOpcionEliminar(id){
+  const o=comesOpciones.find(x=>x.id===id);if(!o)return;
+  if(!confirm(`¿Borrar la opción "${o.nombre}"? Los días ya armados que la tienen tildada la conservan.`))return;
+  try{await del('comeda_opciones',id);comesOpciones=comesOpciones.filter(x=>x.id!==id);}catch(e){alert('No pude borrar.\n\n'+e.message);}
+  comesMenuPintar();
+}
+function comesMenuImprimir(){
+  let filas='';
+  for(let i=0;i<6;i++){
+    const f=comesMenuFecha(i);const d=comesMenuDias[f]||{opciones:[],nota:''};
+    filas+=`<tr><td class="d">${COMES_DIAS[i]}<small>${comesDdmm(f)}</small></td><td>${d.opciones.length?d.opciones.map(n=>`<div>• ${comesEsc(n)}</div>`).join(''):'<span class="v">—</span>'}${d.nota?`<div class="n">${comesEsc(d.nota)}</div>`:''}</td></tr>`;
+  }
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Menú semanal — ${comesDdmm(comesMenuFecha(0))}</title><style>
+    *{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;padding:14mm}
+    h1{font-size:22pt;text-align:center}.s{text-align:center;color:#555;font-size:12pt;margin:4px 0 14px}
+    table{width:100%;border-collapse:collapse}td{border:1px solid #333;padding:10px 12px;font-size:15pt;vertical-align:top}
+    td.d{width:28%;font-weight:700;background:#f3f3f3}td.d small{display:block;font-weight:400;font-size:11pt;color:#555}
+    .n{font-size:11pt;color:#555;margin-top:4px;font-style:italic}.v{color:#999}
+    @media print{@page{size:A4 portrait;margin:10mm}body{padding:0}}
+  </style></head><body><h1>Menú semanal</h1><div class="s">Semana del ${comesDdmm(comesMenuFecha(0))} al ${comesDdmm(comesMenuFecha(5))}</div><table>${filas}</table>
+  <script>window.onload=function(){setTimeout(function(){window.print()},300)};<\/script></body></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const w=window.open(url,'_blank');
+  setTimeout(()=>URL.revokeObjectURL(url),15000);
+  if(!w)alert('Habilitá popups para poder imprimir.');
 }
 
 accCargar();
