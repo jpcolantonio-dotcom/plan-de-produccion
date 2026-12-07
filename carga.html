@@ -475,8 +475,8 @@ function abrirTiempos(i){
   const r=S.filas[i];if(!r)return;
   const p=S.cat.prods.find(x=>x.id===r.prodId)||{};
   const ub=parseInt(p.unidades_bandeja)||0;
-  const procs=r.procs.length?r.procs.map(x=>({id:x.id,hi:(x.hora_inicio||'').slice(0,5),hf:(x.hora_fin||'').slice(0,5),cant:Number(x.cantidad)||0,desp:Number(x.desperdicio)||0,rell:Number(x.relleno_kg)||0,band:Number(x.bandejas)||0,suel:Number(x.sueltas)||0}))
-    :[{hi:'',hf:'',cant:0,desp:0,rell:0,band:0,suel:0}];
+  const procs=r.procs.length?r.procs.map(x=>({id:x.id,hi:(x.hora_inicio||'').slice(0,5),hf:(x.hora_fin||'').slice(0,5),cant:Number(x.cantidad)||0,desp:Number(x.desperdicio)||0,rell:Number(x.relleno_kg)||0,band:Number(x.bandejas)||0,suel:Number(x.sueltas)||0,oper:Number(x.operarios)||0}))
+    :[{hi:'',hf:'',cant:0,desp:0,rell:0,band:0,suel:0,oper:0}];
   T_={ro,i,r,p,ub,rell:!!p.tiene_relleno,tipoRell:p.tipo_relleno||'Relleno',procs};
   dibujarTiempos();
 }
@@ -488,6 +488,7 @@ function dibujarTiempos(){
     <h2>⏱ ${esc(t.r.alias)}</h2><div class="muted">${esc(parseYmd(S.fecha).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'}))} · tiempos y desperdicio</div>
     ${t.procs.map((x,j)=>`<div class="proc"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Proceso ${j+1}</b>${t.procs.length>1&&!t.ro?`<button class="btn ghost" style="padding:4px 10px;color:var(--err)" onclick="tQuitar(${j})">Quitar</button>`:''}</div>
       <div class="g"><div><label>Hora inicio</label><input type="time" value="${x.hi}" onchange="tSet(${j},'hi',this.value)"></div><div><label>Hora fin</label><input type="time" value="${x.hf}" onchange="tSet(${j},'hf',this.value)"></div></div>
+      <div class="g"><div><label>Cantidad de operarios</label><input type="text" inputmode="numeric" value="${x.oper||''}" placeholder="0" onchange="tSet(${j},'oper',this.value)"></div></div>
       <div class="g" style="margin-top:10px">${t.ub>0
         ?`<div><label>Bandejas (×${t.ub})</label><input type="text" inputmode="numeric" value="${x.band||''}" placeholder="0" onchange="tSet(${j},'band',this.value)"></div><div><label>Sueltas</label><input type="text" inputmode="numeric" value="${x.suel||''}" placeholder="0" onchange="tSet(${j},'suel',this.value)"></div>`
         :`<div><label>Cantidad (${esc(t.r.unidad||'uds')})</label><input type="text" inputmode="decimal" value="${x.cant||''}" placeholder="0" onchange="tSet(${j},'cant',this.value)"></div>`}
@@ -501,12 +502,12 @@ function dibujarTiempos(){
   if(t.ro)ov.querySelectorAll('input').forEach(x=>x.disabled=true);
 }
 const _n=v=>{const x=Number(String(v).trim().replace(',','.'));return isFinite(x)&&x>=0?x:0;};
-function tSet(j,c,v){const x=T_.procs[j];if(c==='hi'||c==='hf')x[c]=v;else if(c==='band'||c==='suel')x[c]=Math.floor(_n(v));else x[c]=_n(v);
+function tSet(j,c,v){const x=T_.procs[j];if(c==='hi'||c==='hf')x[c]=v;else if(c==='band'||c==='suel'||c==='oper')x[c]=Math.floor(_n(v));else x[c]=_n(v);
   // sin redibujar (así no se pierde el foco al pasar de un campo al otro)
   const cd=x=>T_.ub>0?(x.band*T_.ub+x.suel):x.cant;
   const e1=$('tt-'+j);if(e1)e1.textContent=fmtN(cd(x));
   const e2=$('t-tot');if(e2)e2.textContent=fmtN(T_.procs.reduce((a,y)=>a+cd(y),0));}
-function tAgregar(){T_.procs.push({hi:'',hf:'',cant:0,desp:0,rell:0,band:0,suel:0});dibujarTiempos();}
+function tAgregar(){T_.procs.push({hi:'',hf:'',cant:0,desp:0,rell:0,band:0,suel:0,oper:0});dibujarTiempos();}
 function tQuitar(j){T_.procs.splice(j,1);dibujarTiempos();}
 function cerrarTiempos(){const o=$('sheet-t');if(o)o.remove();T_=null;}
 async function guardarTiempos(){
@@ -522,7 +523,7 @@ async function guardarTiempos(){
     // 1) rendimiento_proceso del día: se reemplaza (igual que SOPE)
     await fetch(`${SB}/rest/v1/rendimiento_proceso?empresa_id=eq.${enc(r.empresa_id)}&area=eq.${enc(r.area)}&producto=eq.${enc(r.producto)}&fecha=eq.${f}`,{method:'DELETE',headers:H}).then(async x=>{if(!x.ok)throw new Error(await x.text());});
     for(const x of util){
-      await apiPost('rendimiento_proceso',{empresa_id:r.empresa_id,area:r.area,producto:r.producto,fecha:f,semana:k,hora_inicio:x.hi||null,hora_fin:x.hf||null,cantidad:cantDe(x),desperdicio:x.desp||0,relleno_kg:x.rell||0,bandejas:x.band||0,sueltas:x.suel||0});
+      await apiPost('rendimiento_proceso',{empresa_id:r.empresa_id,area:r.area,producto:r.producto,fecha:f,semana:k,hora_inicio:x.hi||null,hora_fin:x.hf||null,cantidad:cantDe(x),desperdicio:x.desp||0,relleno_kg:x.rell||0,bandejas:x.band||0,sueltas:x.suel||0,...(x.oper>0?{operarios:x.oper}:{})});
     }
   }catch(e){er.textContent='No se pudo guardar los tiempos: '+String(e.message||e).slice(0,140);er.style.display='';$('t-ok').textContent='Guardar';$('t-ok').disabled=false;return;}
   // 2) total del día a Producción Real (+ registro + stock), solo si hay cantidad
