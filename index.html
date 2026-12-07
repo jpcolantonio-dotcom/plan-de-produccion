@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.402</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.403</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -22689,7 +22689,7 @@ function rolDiaIdx(ymd){return (new Date(ymd+'T00:00:00').getDay()+6)%7;}
 function rolEsRollo(n){return /(^| )ROLL(O|ITO)S?( |$)/.test(normTxt(n));}
 function rolNum(v){if(v==null||v==='')return null;const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null;}
 function rolFmt(n,d){return n==null||!isFinite(n)?'':n.toLocaleString('es-AR',{maximumFractionDigits:d==null?1:d});}
-function rolTipo(nombre){const n=normTxt(nombre);return /PANCETA/.test(n)?'PM':(/JAMON/.test(n)?'JAMON':'');}
+function rolTipo(nombre){const n=normTxt(nombre);return /PANCETA|(^| )PM( |$)/.test(n)?'PM':(/JAMON/.test(n)?'JAMON':'');}
 function rolBloqueHtml(r){
   const e=remEsc,t=v=>v==null||v===''?'':e(String(v));
   const cel=(a)=>{const arr=Array.isArray(a)?a:[];const n=Math.max(16,Math.ceil(arr.length/16)*16);let h='';
