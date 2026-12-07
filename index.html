@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.404</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.406</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1068,6 +1068,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
       <button class="btn btn-sm" onclick="renderCargaDeposito()"><i class="ti ti-refresh"></i> Actualizar</button>
       <button class="btn btn-sm btn-primary" onclick="imprimirCargaUnificada(true)"><i class="ti ti-printer"></i> Hoja unificada</button>
       <button class="btn btn-sm" onclick="imprimirCargaUnificada(false)"><i class="ti ti-printer"></i> Hoja unificada en blanco</button>
+      <button class="btn btn-sm" onclick="exportarCargaUnificadaExcel()" title="Descarga el stock unificado en un Excel: una fila por producto, una columna por depósito y el total"><i class="ti ti-file-spreadsheet"></i> Excel</button>
       <span id="cdp-msg" style="font-size:12px;color:var(--text3)"></span>
     </div>
     <div id="cdp-grid"></div>
@@ -13266,6 +13267,60 @@ function cdpUnificar(deps,mps,asign,rows){
   });
   return [...porMp.values()].map(it=>({...it,total:it.nCargados?Math.round(it.total*1000)/1000:null}));
 }
+
+// Excel del stock unificado (v4.406, a pedido sobre la hoja "Stock por producto — todos los depósitos": "acá necesito que sea un excel").
+// Misma información que la hoja impresa pero con una columna numérica por depósito y el Total como fórmula (suma de esas columnas).
+async function exportarCargaUnificadaExcel(){
+  if(!cdp.cargado){alert('Primero abrí la pestaña y elegí la fecha.');return;}
+  const deps=cdpDepositosVisibles();
+  const asign={};
+  deps.forEach(d=>{asign[d.id]=cdpEntradas(d.id).map(m=>m.id);});
+  let items=cdpUnificar(deps,mpData.map(m=>({...m,nombre:cdpNombre(m)})),asign,cdp.rows);
+  items.sort((a,b)=>normTxt(a.m.nombre).localeCompare(normTxt(b.m.nombre),'es'));
+  if(!items.length){alert('No hay productos para exportar.');return;}
+  if(!window.XLSX){
+    try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
+    catch(e){alert('No pude cargar el generador de Excel. Revisá la conexión e intentá de nuevo.');return;}
+  }
+  const X=window.XLSX;
+  const emp=cdpEmpresaSel();
+  const empNom=emp==='all'?'Todas las empresas':((st.E.find(e=>e.id===emp)||{}).nombre||'');
+  const [y,mo,d2]=cdp.fecha.split('-');
+  const nCarg=deps.filter(d=>cdpContadores(d.id).n>0).length;
+  const HR=4; // fila (1-based) del encabezado de la tabla
+  const ncol0=4;
+  const colL=i=>{let n=i,sx='';n++;while(n>0){const r=(n-1)%26;sx=String.fromCharCode(65+r)+sx;n=Math.floor((n-1)/26);}return sx;};
+  const aoa=[
+    ['STOCK POR PRODUCTO — TODOS LOS DEPÓSITOS'],
+    [`${empNom} · Fecha de carga: ${d2}/${mo}/${y} · Cargado en ${nCarg} de ${deps.length} depósito(s) · ${items.length} producto(s)`],
+    [],
+    ['Código','Producto','Unidad','Total',...deps.map(d=>d.nombre)]
+  ];
+  items.forEach((it,idx)=>{
+    const r=HR+1+idx;
+    const porDep=deps.map(d=>{const x=it.deps.find(q=>q.nombre===d.nombre);return x&&x.cantidad!=null?x.cantidad:'';});
+    aoa.push([String(it.m.codigo||''),it.m.nombre,it.m.unidad||'','',...porDep]);
+  });
+  const ws=X.utils.aoa_to_sheet(aoa);
+  // Total = suma de las columnas de depósito (solo si el producto tiene algún dato cargado)
+  if(deps.length){
+    items.forEach((it,idx)=>{
+      const r=HR+1+idx;
+      if(it.nCargados>0)ws['D'+r]={t:'n',f:`SUM(${colL(ncol0)}${r}:${colL(ncol0+deps.length-1)}${r})`,v:it.total,z:'#,##0.###'};
+    });
+  }
+  items.forEach((it,idx)=>{ // formato numérico de las columnas de depósito
+    deps.forEach((d,j)=>{const c=ws[colL(ncol0+j)+(HR+1+idx)];if(c&&c.t==='n')c.z='#,##0.###';});
+  });
+  ws['!cols']=[{wch:12},{wch:42},{wch:9},{wch:12},...deps.map(()=>({wch:16}))];
+  ws['!freeze']={xSplit:2,ySplit:HR};
+  ws['!views']=[{state:'frozen',xSplit:2,ySplit:HR}];
+  ws['!autofilter']={ref:`A${HR}:${colL(ncol0+deps.length-1)}${HR+items.length}`};
+  const wb=X.utils.book_new();
+  X.utils.book_append_sheet(wb,ws,'Stock unificado');
+  X.writeFile(wb,`stock_unificado_${cdp.fecha}.xlsx`);
+}
+
 function imprimirCargaUnificada(conDatos){
   if(!cdp.cargado){alert('Primero abrí la pestaña y elegí la fecha.');return;}
   const deps=cdpDepositosVisibles();
@@ -15288,7 +15343,8 @@ async function copiarSemanaAnterior(){
 // Por defecto NO pisa lo que ya esté cargado (por empleado+semana) y NO copia novedades (vacaciones/licencias son de cada semana).
 function horGenAbrir(){
   const hoy=new Date();
-  const desde=addW(wk(hoy),1);
+  const base=addW(wk(hoy),1);   // la semana que viene (ej. Sem 51): es la que se repite
+  const desde=addW(base,1);     // desde la siguiente (ej. Sem 52)
   let hasta=wk(new Date((hoy.getMonth()>=6?hoy.getFullYear()+1:hoy.getFullYear())+'-06-30T12:00:00')); // lunes de la última semana que toca junio
   if(hasta<desde)hasta=desde;
   const IN='padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
@@ -15297,11 +15353,11 @@ function horGenAbrir(){
     <div class="modal-title"><i class="ti ti-calendar-plus"></i> Generar semanas de horarios</div>
     <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Copia los turnos (entrada y salida) de una semana a todas las semanas del rango. Después podés ajustar cada semana a mano.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-      <label style="font-size:12px;color:var(--text2);grid-column:1/3">Semana base (se copia ésta)<input type="date" id="hg-base" value="${horSemana}" style="${IN};width:100%;margin-top:3px"/></label>
+      <label style="font-size:12px;color:var(--text2);grid-column:1/3">Semana base (se repite ésta)<input type="date" id="hg-base" value="${base}" style="${IN};width:100%;margin-top:3px"/></label>
       <label style="font-size:12px;color:var(--text2)">Desde la semana del<input type="date" id="hg-desde" value="${desde}" style="${IN};width:100%;margin-top:3px"/></label>
       <label style="font-size:12px;color:var(--text2)">Hasta la semana del<input type="date" id="hg-hasta" value="${hasta}" style="${IN};width:100%;margin-top:3px"/></label>
     </div>
-    <label style="display:flex;gap:6px;align-items:flex-start;font-size:13px;margin-bottom:6px"><input type="checkbox" id="hg-nopisar" checked style="margin-top:3px"/> <span>No pisar horarios ya cargados (solo completa lo que falta)</span></label>
+    <label style="display:flex;gap:6px;align-items:flex-start;font-size:13px;margin-bottom:6px"><input type="checkbox" id="hg-nopisar" style="margin-top:3px"/> <span>No pisar horarios ya cargados (solo completa lo que falta). Si lo dejás destildado, se reemplazan los turnos pero se conservan las novedades ya cargadas (vacaciones, licencias).</span></label>
     <label style="display:flex;gap:6px;align-items:flex-start;font-size:13px;margin-bottom:12px"><input type="checkbox" id="hg-nov" style="margin-top:3px"/> <span>Copiar también las novedades (vacaciones, licencias, etc.)</span></label>
     <div id="hg-msg" style="font-size:12px;color:var(--text2);margin-bottom:10px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -15325,23 +15381,24 @@ async function horGenEjecutar(){
     const idsAct=new Set(empleados.map(e=>e.id));
     const src=(await get('horarios',`semana=eq.${base}`)).filter(h=>idsAct.has(h.empleado_id)&&DIAS_HOR.some(d=>h[`${d}_entrada`]||(conNov&&h[`${d}_novedad`])));
     if(!src.length){msg.textContent='La semana base no tiene horarios cargados para copiar.';ok.disabled=false;return;}
-    const ya=new Set();
+    const ya=new Map();
     let page=[],off=0;
-    for(let i=0;i<20;i++){page=await get('horarios',`semana=gte.${desde}&semana=lte.${hasta}&select=semana,empleado_id&order=id.asc&limit=1000&offset=${off}`);page.forEach(r=>ya.add(r.semana+'|'+r.empleado_id));if(page.length<1000)break;off+=1000;}
+    for(let i=0;i<20;i++){page=await get('horarios',`semana=gte.${desde}&semana=lte.${hasta}&order=id.asc&limit=1000&offset=${off}`);page.forEach(r=>{ya.set(r.semana+'|'+r.empleado_id,r);});if(page.length<1000)break;off+=1000;}
     const t5=x=>x&&x.length===8&&x[5]===':'?x.slice(0,5):(x||null);
     const filas=[];let omit=0;
     semanas.forEach(sem=>{
       if(sem===base)return;
       src.forEach(h=>{
-        const hay=ya.has(sem+'|'+h.empleado_id);
+        const exist=ya.get(sem+'|'+h.empleado_id);const hay=!!exist;
         if(hay&&noPisar){omit++;return;}
         const row={empleado_id:h.empleado_id,semana:sem,updated_at:new Date().toISOString(),_pisa:hay};
-        DIAS_HOR.forEach(d=>{const nov=conNov?(h[`${d}_novedad`]||null):null;row[`${d}_entrada`]=nov?null:t5(h[`${d}_entrada`]);row[`${d}_salida`]=nov?null:t5(h[`${d}_salida`]);row[`${d}_novedad`]=nov;});
+        DIAS_HOR.forEach(d=>{const nov=conNov?(h[`${d}_novedad`]||null):null;const novExist=hay?(exist[`${d}_novedad`]||null):null;const nv=nov||novExist; // al pisar, la novedad ya cargada se conserva
+          row[`${d}_entrada`]=nv?null:t5(h[`${d}_entrada`]);row[`${d}_salida`]=nv?null:t5(h[`${d}_salida`]);row[`${d}_novedad`]=nv;});
         filas.push(row);
       });
     });
     const aPisar=filas.filter(r=>r._pisa);
-    const txt=`Se van a ${noPisar?'completar':'copiar'} los horarios de ${src.length} empleados en ${semanas.length} semanas (${wlb(desde)} → ${wlb(hasta)}): ${filas.length} registros nuevos${omit?`, ${omit} ya cargados se respetan`:''}.`+(aPisar.length?`\n\nATENCIÓN: ${aPisar.length} registros ya existentes se van a SOBREESCRIBIR.`:'');
+    const txt=`Se van a ${noPisar?'completar':'copiar'} los horarios de ${src.length} empleados en ${semanas.length} semanas (${wlb(desde)} → ${wlb(hasta)}): ${filas.length} registros nuevos${omit?`, ${omit} ya cargados se respetan`:''}.`+(aPisar.length?`\n\nSe reemplazan los turnos de ${aPisar.length} registros ya existentes (las novedades ya cargadas se conservan).`:'');
     if(!filas.length){msg.textContent='No hay nada para generar: todas esas semanas ya tienen horarios cargados.';ok.disabled=false;return;}
     if(!confirm(txt+'\n\n¿Continuar?')){msg.textContent='';ok.disabled=false;return;}
     ss('saving','Generando semanas...');
