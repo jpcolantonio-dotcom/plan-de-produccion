@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.406</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.407</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -13581,6 +13581,7 @@ async function exportarTerminadoPlanetaExcel(){
   window.XLSX.writeFile(wb,`migracion_stock_terminado_planeta_${fecha}.xlsx`);
 }
 
+function depQuitarCajaPor(n){return String(n||'').replace(/\s+CAJA\s+POR\s+\d+\s*U\.?\s*$/i,'').trim();}
 function calcCajasDeposito(){
   // Calcula cajas reales por producto desde los depósitos configurados
   // Retorna un mapa {empresa_id+'||'+area+'||'+producto: cajas}
@@ -13601,9 +13602,13 @@ function calcCajasDeposito(){
       const torreDobleFam=torresFam.find(t=>t.doble);
       const torresReales=torresFam.reduce((s,t)=>s+t.cantidad*(t.estantes||1),0);
       const cajasXtorreUnit=torresReales>0?capFam/torresReales:0;
+      // v4.407: el producto del depósito a veces quedó guardado con el nombre del artículo de Flexxus ("... CAJA POR 48U.") y el
+      // Mix de ventas / Productos lo tienen sin ese sufijo; con el texto exacto no coincidían y el producto quedaba afuera (pasó con
+      // Carne y Cebolla Criolla 13). Se prueba exacto y, si no, sin el sufijo "CAJA POR NNU.".
       const mixFam=fProds.map(p=>{
-        const mix=mixData.find(m=>m.empresa_id===p.empresa_id&&m.area===p.area&&m.producto===p.producto);
-        return{p,pct:mix?mix.porcentaje:0};
+        let mix=mixData.find(m=>m.empresa_id===p.empresa_id&&m.area===p.area&&m.producto===p.producto);
+        if(!mix){const lp=depQuitarCajaPor(p.producto);mix=mixData.find(m=>m.empresa_id===p.empresa_id&&m.area===p.area&&depQuitarCajaPor(m.producto)===lp);}
+        return{p:mix&&mix.producto!==p.producto?{...p,producto:mix.producto}:p,pct:mix?mix.porcentaje:0};
       }).filter(x=>x.pct>0);
       if(!mixFam.length)return;
       const sumPct=mixFam.reduce((s,x)=>s+x.pct,0);
