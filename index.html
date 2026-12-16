@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.408</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.409</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1215,13 +1215,14 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 
   <!-- STOCK EEUU (v4.408): lista de lo que se manda a EEUU. Producto + pares lote/cantidad; doble click = traído (bordó). Tabla stock_eeuu. -->
   <div id="stock-sub-eeuu" style="display:none">
-    <div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Buscá y agregá los productos que van a EEUU. Al lado de cada uno cargás lote y cantidad (con <b>+ Lote</b> sumás más lotes). <b>Doble click</b> en un lote lo pinta de <b style="color:#7b1e2e">bordó</b> = ya lo trajiste; doble click en el producto marca todos sus lotes. Se guarda solo.</div>
+    <div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Agregá los productos que están en EEUU y cargá lote y cantidad (con <b>+ Lote</b> sumás más lotes); la fecha de carga se pone sola. Cuando un lote sale de EEUU hacé <b>doble click</b> en él: queda en <b style="color:#7b1e2e">bordó</b> con la fecha de salida y deja de sumar en <b>En EEUU</b> (otro doble click anula la salida). Doble click en el producto saca todos sus lotes. En <b>Historial</b> ves cada carga y salida con su fecha. Se guarda solo.</div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
       <select id="eeuu-esel" onchange="eeuuSetEmpresa(this.value)" title="Empresa de los productos que ofrece el buscador" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"></select>
       <div style="position:relative;flex:1;min-width:240px;max-width:420px"><input type="text" id="eeuu-buscar" autocomplete="off" placeholder="➕ Agregar producto (nombre, alias o código)..." oninput="eeuuAC(this)" onfocus="eeuuAC(this)" onblur="setTimeout(()=>eeuuHideAC(this),150)" style="width:100%;padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/></div>
       <button class="btn btn-sm" onclick="renderStockEeuu()"><i class="ti ti-refresh"></i> Actualizar</button>
       <button class="btn btn-sm btn-primary" onclick="imprimirStockEeuu()"><i class="ti ti-printer"></i> Imprimir</button>
-      <button class="btn btn-sm" onclick="eeuuVaciar()" title="Borra toda la lista para armar un envío nuevo"><i class="ti ti-eraser"></i> Vaciar lista</button>
+      <button class="btn btn-sm" id="eeuu-btn-hist" onclick="eeuuToggleHist()" title="Cargas y salidas de cada lote, con fecha"><i class="ti ti-history"></i> Historial</button>
+      <button class="btn btn-sm" onclick="eeuuVaciar()" title="Saca todos los productos de la lista (sus lotes quedan en el Historial)"><i class="ti ti-eraser"></i> Vaciar lista</button>
       <span id="eeuu-msg" style="font-size:12px;color:var(--text3)"></span>
     </div>
     <div id="eeuu-content"></div>
@@ -12824,9 +12825,12 @@ function showStockSubTab(t){
 
 // v4.408: Stock > "Stock EEUU". "le agregues stock EEUU, donde ahí voy a poner variedades... seleccionar los productos que quiero
 // mandar, tipo como que le voy agregando producto en base a la lista de producto... la primera columna el producto, la segunda y
-// demás columnas lote y cantidad... si le hago un doble click se ponga en bordó, que significa que ya me la traje".
-// Una sola lista viva (fila id='actual' de `stock_eeuu`, datos jsonb), guardado automático. Cada producto tiene N pares lote+cantidad;
-// doble click en un par lo marca en bordó (traído); doble click en el producto marca/desmarca todos sus lotes.
+// demás columnas lote y cantidad... si le hago un doble click se ponga en bordó".
+// v4.409: "si cargué un lote y una cantidad que al final me ponga la cantidad total que tengo, ahora si ese lote lo saqué de EE.UU.
+// que lo descuente. Importante que me quede registro de la fecha de cuando se cargó el lote y cuando salió el producto".
+// -> cada lote guarda fecha de carga (automática al cargarlo, editable) y fecha de salida; doble click = salió de EEUU (bordó, con
+// fecha de hoy) y deja de sumar en "En EEUU"; doble click de nuevo anula la salida. Lo borrado pasa a `borrados` para no perder el
+// registro. El Historial se arma con esas fechas. Una sola lista (fila id='actual' de `stock_eeuu`, datos jsonb), sin SQL nuevo.
 const EEUU_SQL_TABLA=`create table if not exists stock_eeuu (
   id text primary key,
   datos jsonb not null default '{}'::jsonb,
@@ -12834,33 +12838,51 @@ const EEUU_SQL_TABLA=`create table if not exists stock_eeuu (
 );`;
 const EEUU_SQL_RLS='alter table stock_eeuu disable row level security;';
 const EEUU_BORDO='#7b1e2e';
-let eeuu={filas:[],empresa:'all',cargado:false,puedeGuardar:false,err:'',timer:null};
+let eeuu={filas:[],borrados:[],empresa:'all',cargado:false,puedeGuardar:false,err:'',timer:null,verHist:false};
 // ── Lógica pura (testeable) ──
-function eeuuNuevoLote(){return{lote:'',cant:'',traido:false};}
+function eeuuId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function eeuuNuevoLote(){return{id:'l'+eeuuId(),lote:'',cant:'',fCarga:'',fSalida:''};}
+function eeuuFecha(v){return/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):'';}
+function eeuuNormLote(l){l=l||{};return{id:String(l.id||('l'+eeuuId())),lote:String(l.lote==null?'':l.lote),cant:l.cant==null?'':String(l.cant),fCarga:eeuuFecha(l.fCarga),fSalida:eeuuFecha(l.fSalida)};}
 function eeuuNormalizar(d){
   d=d||{};
   const filas=(Array.isArray(d.filas)?d.filas:[]).map((f,i)=>({
-    id:String(f.id||('f'+i+'_'+Date.now())),prodId:f.prodId!=null?String(f.prodId):'',nombre:String(f.nombre||''),
+    id:String(f.id||('f'+i+'_'+eeuuId())),prodId:f.prodId!=null?String(f.prodId):'',nombre:String(f.nombre||''),
     area:String(f.area||''),empresa_id:f.empresa_id!=null?String(f.empresa_id):'',codigo:String(f.codigo||''),
-    lotes:(Array.isArray(f.lotes)&&f.lotes.length?f.lotes:[eeuuNuevoLote()]).map(l=>({lote:String(l.lote==null?'':l.lote),cant:l.cant==null?'':String(l.cant),traido:!!l.traido}))
+    lotes:(Array.isArray(f.lotes)&&f.lotes.length?f.lotes:[{}]).map(eeuuNormLote)
   }));
-  return{filas,empresa:d.empresa||'all'};
+  const borrados=(Array.isArray(d.borrados)?d.borrados:[]).map(b=>({...eeuuNormLote(b),nombre:String(b.nombre||''),fBorrado:eeuuFecha(b.fBorrado)}));
+  return{filas,borrados,empresa:d.empresa||'all'};
 }
 function eeuuNum(v){if(v==null)return null;let s=String(v).trim();if(s==='')return null;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');s=s.replace(',','.');const n=parseFloat(s);return isFinite(n)?n:null;}
 function eeuuLoteConDato(l){return String(l.lote||'').trim()!==''||eeuuNum(l.cant)!=null;}
-function eeuuTotalFila(f){return f.lotes.reduce((a,l)=>a+(eeuuNum(l.cant)||0),0);}
-function eeuuFilaTraida(f){const c=f.lotes.filter(eeuuLoteConDato);const base=c.length?c:f.lotes;return base.length>0&&base.every(l=>l.traido);}
-function eeuuToggleLote(f,i){const l=f.lotes[i];if(l)l.traido=!l.traido;}
-function eeuuToggleFila(f){const v=!eeuuFilaTraida(f);f.lotes.forEach(l=>{l.traido=v;});}
+// "En EEUU" = lo que no salió; "Salió" = lo que salió.
+function eeuuTotalFila(f){return f.lotes.reduce((a,l)=>a+(l.fSalida?0:(eeuuNum(l.cant)||0)),0);}
+function eeuuSalidoFila(f){return f.lotes.reduce((a,l)=>a+(l.fSalida?(eeuuNum(l.cant)||0):0),0);}
+function eeuuFilaSalida(f){const c=f.lotes.filter(eeuuLoteConDato);return c.length>0&&c.every(l=>!!l.fSalida);}
+// Marca el lote con la fecha de carga la primera vez que tiene un dato.
+function eeuuSellarCarga(l,hoy){if(!l.fCarga&&eeuuLoteConDato(l))l.fCarga=hoy;}
+function eeuuToggleSalida(l,hoy){if(l.fSalida)l.fSalida='';else if(eeuuLoteConDato(l))l.fSalida=hoy;}
 function eeuuTotales(filas){
-  let cant=0,cantTraida=0,lotes=0,lotesTraidos=0,prodTraidos=0;
-  filas.forEach(f=>{
-    f.lotes.forEach(l=>{const n=eeuuNum(l.cant)||0;cant+=n;if(eeuuLoteConDato(l)){lotes++;if(l.traido){lotesTraidos++;cantTraida+=n;}}});
-    if(eeuuFilaTraida(f))prodTraidos++;
-  });
-  return{productos:filas.length,prodTraidos,cant,cantTraida,lotes,lotesTraidos};
+  let enEeuu=0,salio=0,lotes=0,lotesSalidos=0;
+  filas.forEach(f=>{f.lotes.forEach(l=>{if(!eeuuLoteConDato(l))return;const n=eeuuNum(l.cant)||0;lotes++;if(l.fSalida){lotesSalidos++;salio+=n;}else enEeuu+=n;});});
+  return{productos:filas.length,enEeuu,salio,lotes,lotesSalidos};
+}
+// Registro de movimientos derivado de las fechas: carga y salida de cada lote, y lo borrado. Más nuevo primero.
+function eeuuMovimientos(filas,borrados){
+  const mov=[];
+  const add=(f,nombre,l)=>{
+    if(!eeuuLoteConDato(l))return;
+    if(l.fCarga)mov.push({fecha:l.fCarga,tipo:'Carga',producto:nombre,lote:l.lote,cant:l.cant});
+    if(l.fSalida)mov.push({fecha:l.fSalida,tipo:'Salida',producto:nombre,lote:l.lote,cant:l.cant});
+  };
+  filas.forEach(f=>f.lotes.forEach(l=>add(f,f.nombre,l)));
+  (borrados||[]).forEach(b=>{add(null,b.nombre,b);if(b.fBorrado)mov.push({fecha:b.fBorrado,tipo:'Borrado',producto:b.nombre,lote:b.lote,cant:b.cant});});
+  const ord={Borrado:2,Salida:1,Carga:0};
+  return mov.sort((a,b)=>b.fecha.localeCompare(a.fecha)||ord[b.tipo]-ord[a.tipo]||a.producto.localeCompare(b.producto,'es'));
 }
 function eeuuFmt(n){return(Math.round(n*100)/100).toLocaleString('es-AR');}
+function eeuuFechaTxt(f){if(!f)return '';const[y,m,d]=f.split('-');return `${d}/${m}/${y}`;}
 // ── Pantalla ──
 function eeuuMsg(t,err){const el=document.getElementById('eeuu-msg');if(!el)return;el.textContent=t||'';el.style.color=err?'var(--red)':'var(--text3)';}
 async function renderStockEeuu(){
@@ -12877,18 +12899,20 @@ async function renderStockEeuu(){
     try{
       const rows=await get('stock_eeuu','id=eq.actual');
       const d=eeuuNormalizar(rows&&rows[0]&&rows[0].datos);
-      eeuu.filas=d.filas;eeuu.empresa=d.empresa;
+      eeuu.filas=d.filas;eeuu.borrados=d.borrados;eeuu.empresa=d.empresa;
     }catch(e){eeuu.puedeGuardar=false;eeuu.err=String((e&&e.message)||e);}
     if(se)se.value=st.E.some(e=>String(e.id)===String(eeuu.empresa))?eeuu.empresa:'all';
     eeuu.cargado=true;
     eeuuRender();
   }catch(e){cont.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: ${remEsc(String((e&&e.message)||e))}</div>`;console.error(e);}
 }
-function eeuuBannerSQL(){
-  const t=eeuu.err;
+function eeuuBannerSQL(t){
+  t=t||eeuu.err;
   const falta=/PGRST205|42P01|Could not find the table|does not exist|schema cache|42501|row-level/i.test(t);
   if(!falta)return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>No se pudo leer la lista guardada.</b> No se va a guardar hasta que se arregle.<div style="margin-top:6px;font-size:12px;color:var(--text2)">${remEsc(t.slice(0,300))}</div></div>`;
+  const rls=/42501|row-level/i.test(t);
   const pre='background:var(--bg2);padding:10px;border-radius:6px;overflow:auto;font-size:12px;margin:4px 0';
+  if(rls)return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>La tabla stock_eeuu existe pero tiene RLS activado, por eso no guarda.</b> Corré esta línea sola en el SQL Editor de Supabase y después tocá Actualizar:<pre style="${pre}">${remEsc(EEUU_SQL_RLS)}</pre></div>`;
   return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>Falta crear la tabla en Supabase para guardar el Stock EEUU.</b> Corré este SQL en el SQL Editor (en dos pasos) y después tocá Actualizar.
     <div style="margin-top:8px;font-size:12px;color:var(--text2)">Paso 1 — tabla:</div><pre style="${pre}">${remEsc(EEUU_SQL_TABLA)}</pre>
     <div style="font-size:12px;color:var(--text2)">Paso 2 — sin RLS (línea sola):</div><pre style="${pre}">${remEsc(EEUU_SQL_RLS)}</pre></div>`;
@@ -12934,9 +12958,12 @@ function eeuuPick(e,prodId){
   if(!p)return;
   let f=eeuu.filas.find(x=>x.prodId===String(p.id));
   let foco;
-  if(f){f.lotes.push(eeuuNuevoLote());foco=`eeuu-l-${f.id}-${f.lotes.length-1}`;}
-  else{
-    f={id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),prodId:String(p.id),nombre:p.nombre,area:simProdArea(p),empresa_id:p.empresa_id!=null?String(p.empresa_id):'',codigo:String(simProdCodigo(p)||''),lotes:[eeuuNuevoLote()]};
+  if(f){
+    let i=f.lotes.findIndex(l=>!eeuuLoteConDato(l));
+    if(i<0){f.lotes.push(eeuuNuevoLote());i=f.lotes.length-1;}
+    foco=`eeuu-l-${f.id}-${i}`;
+  }else{
+    f={id:'f'+eeuuId(),prodId:String(p.id),nombre:p.nombre,area:simProdArea(p),empresa_id:p.empresa_id!=null?String(p.empresa_id):'',codigo:String(simProdCodigo(p)||''),lotes:[eeuuNuevoLote()]};
     eeuu.filas.push(f);foco=`eeuu-l-${f.id}-0`;
   }
   const inp=document.getElementById('eeuu-buscar');
@@ -12948,9 +12975,20 @@ function eeuuSetEmpresa(v){eeuu.empresa=v||'all';eeuuGuardar();}
 function eeuuFila(fid){return eeuu.filas.find(f=>f.id===fid);}
 function eeuuSet(fid,i,campo,val){
   const f=eeuuFila(fid);if(!f||!f.lotes[i])return;
-  f.lotes[i][campo]=val;
+  const l=f.lotes[i];
+  l[campo]=val;
+  const antes=l.fCarga;
+  eeuuSellarCarga(l,hoyLocal());
+  if(!antes&&l.fCarga){const fe=document.getElementById(`eeuu-fc-${f.id}-${i}`);if(fe)fe.value=l.fCarga;const w=document.getElementById(`eeuu-fcw-${f.id}-${i}`);if(w)w.style.visibility='visible';}
   eeuuActualizarTotales(f);
   eeuuGuardar();
+}
+function eeuuSetFecha(fid,i,campo,val){
+  const f=eeuuFila(fid);if(!f||!f.lotes[i])return;
+  const v=eeuuFecha(val);
+  if(campo==='fSalida'&&!v){eeuuRender();return;} // para anular la salida: doble click
+  f.lotes[i][campo]=v;
+  eeuuRender();eeuuGuardar();
 }
 function eeuuAgregarLote(fid){
   const f=eeuuFila(fid);if(!f)return;
@@ -12958,17 +12996,20 @@ function eeuuAgregarLote(fid){
   eeuuRender();eeuuGuardar();
   setTimeout(()=>{const el=document.getElementById(`eeuu-l-${f.id}-${f.lotes.length-1}`);if(el)el.focus();},30);
 }
+function eeuuArchivar(f,l){if(eeuuLoteConDato(l))eeuu.borrados.push({...l,nombre:f.nombre,fBorrado:hoyLocal()});}
 function eeuuQuitarLote(fid,i){
   const f=eeuuFila(fid);if(!f)return;
-  const l=f.lotes[i];
-  if(l&&eeuuLoteConDato(l)&&!confirm('¿Borrar este lote de '+f.nombre+'?'))return;
+  const l=f.lotes[i];if(!l)return;
+  if(eeuuLoteConDato(l)&&!confirm(`¿Borrar el lote ${l.lote||'(sin número)'} de ${f.nombre}?\n\nSi el lote salió de EEUU, no lo borres: hacé doble click para registrar la salida. Lo borrado queda en el Historial.`))return;
+  eeuuArchivar(f,l);
   f.lotes.splice(i,1);
   if(!f.lotes.length)f.lotes.push(eeuuNuevoLote());
   eeuuRender();eeuuGuardar();
 }
 function eeuuQuitarFila(fid){
   const f=eeuuFila(fid);if(!f)return;
-  if(f.lotes.some(eeuuLoteConDato)&&!confirm('¿Sacar '+f.nombre+' de la lista con sus lotes?'))return;
+  if(f.lotes.some(eeuuLoteConDato)&&!confirm('¿Sacar '+f.nombre+' de la lista con sus lotes? Quedan en el Historial como borrados.'))return;
+  f.lotes.forEach(l=>eeuuArchivar(f,l));
   eeuu.filas=eeuu.filas.filter(x=>x.id!==fid);
   eeuuRender();eeuuGuardar();
 }
@@ -12978,57 +13019,93 @@ function eeuuMover(fid,d){
   const t=eeuu.filas[i];eeuu.filas[i]=eeuu.filas[j];eeuu.filas[j]=t;
   eeuuRender();eeuuGuardar();
 }
-function eeuuDblLote(fid,i){const f=eeuuFila(fid);if(!f)return;eeuuToggleLote(f,i);try{window.getSelection().removeAllRanges();}catch(e){}eeuuRender();eeuuGuardar();}
-function eeuuDblFila(fid){const f=eeuuFila(fid);if(!f)return;eeuuToggleFila(f);try{window.getSelection().removeAllRanges();}catch(e){}eeuuRender();eeuuGuardar();}
+function eeuuLimpiarSel(){try{window.getSelection().removeAllRanges();}catch(e){}}
+// Doble click en un lote: registra que salió de EEUU (hoy). Si ya había salido, pregunta y anula la salida.
+function eeuuDblLote(fid,i){
+  const f=eeuuFila(fid);if(!f)return;const l=f.lotes[i];if(!l)return;eeuuLimpiarSel();
+  if(!eeuuLoteConDato(l)){eeuuMsg('Cargá lote y cantidad antes de marcar la salida.',true);return;}
+  if(l.fSalida&&!confirm(`¿Anular la salida del lote ${l.lote||'(sin número)'} (salió el ${eeuuFechaTxt(l.fSalida)})? Vuelve a sumar en EEUU.`))return;
+  eeuuSellarCarga(l,hoyLocal());
+  eeuuToggleSalida(l,hoyLocal());
+  eeuuRender();eeuuGuardar();
+}
+// Doble click en el producto: salen hoy todos los lotes que siguen en EEUU (si ya salieron todos, no hace nada).
+function eeuuDblFila(fid){
+  const f=eeuuFila(fid);if(!f)return;eeuuLimpiarSel();
+  const pend=f.lotes.filter(l=>eeuuLoteConDato(l)&&!l.fSalida);
+  if(!pend.length)return;
+  if(!confirm(`¿Registrar hoy la salida de ${pend.length} lote${pend.length===1?'':'s'} de ${f.nombre} (${eeuuFmt(eeuuTotalFila(f))} en total)?`))return;
+  const hoy=hoyLocal();pend.forEach(l=>{eeuuSellarCarga(l,hoy);l.fSalida=hoy;});
+  eeuuRender();eeuuGuardar();
+}
 function eeuuVaciar(){
   if(!eeuu.filas.length)return;
-  if(!confirm('¿Vaciar toda la lista de Stock EEUU? Se borran los '+eeuu.filas.length+' productos con sus lotes.'))return;
+  if(!confirm('¿Vaciar toda la lista de Stock EEUU? Se sacan los '+eeuu.filas.length+' productos; sus lotes quedan en el Historial como borrados.'))return;
+  eeuu.filas.forEach(f=>f.lotes.forEach(l=>eeuuArchivar(f,l)));
   eeuu.filas=[];eeuuRender();eeuuGuardar();
 }
+function eeuuToggleHist(){eeuu.verHist=!eeuu.verHist;eeuuRender();}
 function eeuuResumenHTML(){
   const t=eeuuTotales(eeuu.filas);
-  return `<b>${t.productos}</b> producto${t.productos===1?'':'s'} · <b>${eeuuFmt(t.cant)}</b> en total · traído: <b>${t.lotesTraidos}</b> de ${t.lotes} lote${t.lotes===1?'':'s'} (${eeuuFmt(t.cantTraida)})`;
+  return `<b>${t.productos}</b> producto${t.productos===1?'':'s'} · en EEUU: <b>${eeuuFmt(t.enEeuu)}</b> (${t.lotes-t.lotesSalidos} lote${t.lotes-t.lotesSalidos===1?'':'s'}) · salió: <b>${eeuuFmt(t.salio)}</b> (${t.lotesSalidos} lote${t.lotesSalidos===1?'':'s'})`;
 }
 function eeuuActualizarTotales(f){
-  const el=document.getElementById('eeuu-tot-'+f.id);if(el)el.textContent=eeuuFmt(eeuuTotalFila(f));
+  const el=document.getElementById('eeuu-tot-'+f.id);if(el)el.innerHTML=eeuuTotalCelda(f);
   const r=document.getElementById('eeuu-resumen');if(r)r.innerHTML=eeuuResumenHTML();
+}
+function eeuuTotalCelda(f){const s=eeuuSalidoFila(f);return `<div style="font-weight:700;font-size:14px">${eeuuFmt(eeuuTotalFila(f))}</div>${s?`<div style="font-size:11px;color:${EEUU_BORDO}">salió ${eeuuFmt(s)}</div>`:''}`;}
+function eeuuHistHTML(){
+  const mov=eeuuMovimientos(eeuu.filas,eeuu.borrados);
+  if(!mov.length)return '<div class="empty" style="padding:1rem">Todavía no hay movimientos.</div>';
+  const col={Carga:'var(--green)',Salida:EEUU_BORDO,Borrado:'var(--text3)'};
+  let h='<div style="overflow-x:auto"><table class="stock-tbl"><thead><tr><th style="text-align:left;width:100px">Fecha</th><th style="text-align:left;width:90px">Movimiento</th><th style="text-align:left">Producto</th><th style="text-align:left">Lote</th><th style="text-align:right">Cantidad</th></tr></thead><tbody>';
+  mov.forEach(m=>{h+=`<tr><td>${eeuuFechaTxt(m.fecha)}</td><td style="font-weight:600;color:${col[m.tipo]}">${m.tipo}</td><td>${remEsc(m.producto)}</td><td>${remEsc(m.lote)}</td><td style="text-align:right">${remEsc(m.cant)}</td></tr>`;});
+  return h+'</tbody></table></div>';
 }
 function eeuuRender(){
   const cont=document.getElementById('eeuu-content');
   if(!cont)return;
+  const hb=document.getElementById('eeuu-btn-hist');if(hb)hb.classList.toggle('btn-primary',!!eeuu.verHist);
   let h=eeuu.err?eeuuBannerSQL():'';
-  if(!eeuu.filas.length){cont.innerHTML=h+'<div class="empty"><i class="ti ti-flag"></i> Todavía no hay productos. Buscalos arriba en "Agregar producto" para armar lo que va a EEUU.</div>';return;}
+  const hist=eeuu.verHist?`<div class="stock-card" style="margin-top:1rem"><div style="font-weight:700;font-size:14px;padding:10px 12px 0"><i class="ti ti-history"></i> Historial de cargas y salidas</div>${eeuuHistHTML()}</div>`:'';
+  if(!eeuu.filas.length){cont.innerHTML=h+'<div class="empty"><i class="ti ti-flag"></i> Todavía no hay productos. Buscalos arriba en "Agregar producto" para armar el stock de EEUU.</div>'+hist;return;}
   const maxL=Math.max(1,...eeuu.filas.map(f=>f.lotes.length));
   const inpSt='padding:4px 6px;font-size:13px;border:.5px solid var(--border2);border-radius:6px;';
+  const datSt='padding:1px 4px;font-size:11px;border:.5px solid var(--border2);border-radius:4px;width:118px;';
   h+=`<div id="eeuu-resumen" style="font-size:13px;color:var(--text2);margin-bottom:8px">${eeuuResumenHTML()}</div>
     <div class="stock-card"><div style="overflow-x:auto"><table class="stock-tbl" style="user-select:none"><thead><tr><th style="text-align:left;min-width:220px">Producto</th>`;
-  for(let i=0;i<maxL;i++)h+=`<th style="text-align:left;min-width:190px">Lote ${i+1} · Cantidad</th>`;
-  h+='<th style="text-align:right;width:80px">Total</th><th style="width:110px"></th></tr></thead><tbody>';
+  for(let i=0;i<maxL;i++)h+=`<th style="text-align:left;min-width:200px">Lote ${i+1} · Cantidad</th>`;
+  h+='<th style="text-align:right;width:90px">En EEUU</th><th style="width:110px"></th></tr></thead><tbody>';
   eeuu.filas.forEach((f,fi)=>{
-    const ft=eeuuFilaTraida(f);
-    const pSt=ft?`background:${EEUU_BORDO};color:#fff`:'';
-    h+=`<tr><td ondblclick="eeuuDblFila('${f.id}')" title="Doble click: marcar todos sus lotes como traídos" style="cursor:pointer;${pSt}"><div style="font-weight:600">${remEsc(f.nombre)}</div><div style="font-size:11px;${ft?'color:#f3d6dc':'color:var(--text3)'}">${remEsc([en(f.empresa_id),f.area,f.codigo].filter(Boolean).join(' · '))}</div></td>`;
+    const fs=eeuuFilaSalida(f);
+    const pSt=fs?`background:${EEUU_BORDO};color:#fff`:'';
+    h+=`<tr><td ondblclick="eeuuDblFila('${f.id}')" title="Doble click: registrar hoy la salida de todos sus lotes" style="cursor:pointer;${pSt}"><div style="font-weight:600">${remEsc(f.nombre)}</div><div style="font-size:11px;${fs?'color:#f3d6dc':'color:var(--text3)'}">${remEsc([en(f.empresa_id),f.area,f.codigo].filter(Boolean).join(' · '))}</div></td>`;
     for(let i=0;i<maxL;i++){
       const l=f.lotes[i];
       if(!l){h+='<td></td>';continue;}
-      const tr=l.traido;
-      const cSt=tr?`background:${EEUU_BORDO};`:'';
-      const iSt=inpSt+(tr?'background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.5);':'background:var(--bg);color:var(--text);');
-      h+=`<td ondblclick="eeuuDblLote('${f.id}',${i})" title="Doble click: ya lo traje (bordó)" style="cursor:pointer;white-space:nowrap;${cSt}">
-        <input type="text" id="eeuu-l-${f.id}-${i}" value="${remEsc(l.lote)}" placeholder="Lote" oninput="eeuuSet('${f.id}',${i},'lote',this.value)" style="${iSt}width:96px;user-select:text"/>
+      const sal=!!l.fSalida;
+      const cSt=sal?`background:${EEUU_BORDO};color:#fff;`:'';
+      const iSt=inpSt+(sal?'background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.5);':'background:var(--bg);color:var(--text);');
+      const dSt=datSt+(sal?'background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4);color-scheme:dark;':'background:var(--bg);color:var(--text2);');
+      const lblSt=`font-size:11px;${sal?'color:#f3d6dc':'color:var(--text3)'};display:inline-block;width:40px`;
+      h+=`<td ondblclick="eeuuDblLote('${f.id}',${i})" title="${sal?'Salió de EEUU. Doble click: anular la salida':'Doble click: salió de EEUU (descuenta)'}" style="cursor:pointer;white-space:nowrap;${cSt}">
+        <div><input type="text" id="eeuu-l-${f.id}-${i}" value="${remEsc(l.lote)}" placeholder="Lote" oninput="eeuuSet('${f.id}',${i},'lote',this.value)" style="${iSt}width:96px;user-select:text"/>
         <input type="text" inputmode="decimal" id="eeuu-c-${f.id}-${i}" value="${remEsc(l.cant)}" placeholder="Cant." oninput="eeuuSet('${f.id}',${i},'cant',this.value)" style="${iSt}width:64px;text-align:right;user-select:text"/>
-        <button class="btn btn-sm" onclick="eeuuQuitarLote('${f.id}',${i})" title="Borrar este lote" style="padding:2px 5px;${tr?'color:#fff;background:transparent;border-color:rgba(255,255,255,.4)':''}"><i class="ti ti-x"></i></button>${tr?'<i class="ti ti-check" style="margin-left:2px"></i>':''}</td>`;
+        <button class="btn btn-sm" onclick="eeuuQuitarLote('${f.id}',${i})" title="Borrar este lote (queda en el Historial)" style="padding:2px 5px;${sal?'color:#fff;background:transparent;border-color:rgba(255,255,255,.4)':''}"><i class="ti ti-x"></i></button></div>
+        <div id="eeuu-fcw-${f.id}-${i}" style="margin-top:3px;${l.fCarga?'':'visibility:hidden'}"><span style="${lblSt}">Carga</span><input type="date" id="eeuu-fc-${f.id}-${i}" value="${l.fCarga}" onchange="eeuuSetFecha('${f.id}',${i},'fCarga',this.value)" style="${dSt}"/></div>
+        ${sal?`<div style="margin-top:2px"><span style="${lblSt};font-weight:700">Salió</span><input type="date" id="eeuu-fs-${f.id}-${i}" value="${l.fSalida}" onchange="eeuuSetFecha('${f.id}',${i},'fSalida',this.value)" style="${dSt}"/></div>`:''}
+      </td>`;
     }
-    h+=`<td id="eeuu-tot-${f.id}" style="text-align:right;font-weight:600">${eeuuFmt(eeuuTotalFila(f))}</td>
+    h+=`<td id="eeuu-tot-${f.id}" style="text-align:right">${eeuuTotalCelda(f)}</td>
       <td style="white-space:nowrap;text-align:right"><button class="btn btn-sm" onclick="eeuuAgregarLote('${f.id}')" title="Agregar otro lote"><i class="ti ti-plus"></i> Lote</button>
       <button class="btn btn-sm" onclick="eeuuMover('${f.id}',-1)" title="Subir" ${fi===0?'disabled':''}><i class="ti ti-arrow-up"></i></button><button class="btn btn-sm" onclick="eeuuMover('${f.id}',1)" title="Bajar" ${fi===eeuu.filas.length-1?'disabled':''}><i class="ti ti-arrow-down"></i></button>
-      <button class="btn btn-sm" onclick="eeuuQuitarFila('${f.id}')" title="Sacar de la lista"><i class="ti ti-trash"></i></button></td></tr>`;
+      <button class="btn btn-sm" onclick="eeuuQuitarFila('${f.id}')" title="Sacar de la lista (queda en el Historial)"><i class="ti ti-trash"></i></button></td></tr>`;
   });
   h+='</tbody></table></div></div>';
-  cont.innerHTML=h;
+  cont.innerHTML=h+hist;
 }
 function eeuuGuardar(){
-  if(!eeuu.puedeGuardar){if(eeuu.cargado)eeuuMsg('No se guarda: falta la tabla stock_eeuu (ver SQL arriba)',true);return;}
+  if(!eeuu.puedeGuardar){if(eeuu.cargado)eeuuMsg('No se guarda: falta la tabla stock_eeuu o tiene RLS (ver SQL arriba)',true);return;}
   clearTimeout(eeuu.timer);eeuuMsg('Guardando…');
   eeuu.timer=setTimeout(eeuuGuardarYa,600);
 }
@@ -13036,11 +13113,18 @@ async function eeuuGuardarYa(){
   clearTimeout(eeuu.timer);eeuu.timer=null;
   if(!eeuu.puedeGuardar)return;
   try{
-    const datos={empresa:eeuu.empresa,filas:eeuu.filas.map(f=>({id:f.id,prodId:f.prodId,nombre:f.nombre,area:f.area,empresa_id:f.empresa_id,codigo:f.codigo,lotes:f.lotes.map(l=>({lote:l.lote,cant:l.cant,traido:!!l.traido}))}))};
+    const datos={empresa:eeuu.empresa,
+      filas:eeuu.filas.map(f=>({id:f.id,prodId:f.prodId,nombre:f.nombre,area:f.area,empresa_id:f.empresa_id,codigo:f.codigo,lotes:f.lotes.map(l=>({id:l.id,lote:l.lote,cant:l.cant,fCarga:l.fCarga,fSalida:l.fSalida}))})),
+      borrados:eeuu.borrados.map(b=>({id:b.id,nombre:b.nombre,lote:b.lote,cant:b.cant,fCarga:b.fCarga,fSalida:b.fSalida,fBorrado:b.fBorrado}))};
     const res=await fetch(`${SB}/rest/v1/stock_eeuu?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:'actual',datos,updated_at:new Date().toISOString()})});
     if(!res.ok)throw new Error(await res.text());
     eeuuMsg('Guardado ✓');
-  }catch(e){eeuuMsg('Error guardando: '+String((e&&e.message)||e).slice(0,160),true);}
+    if(eeuu.err){eeuu.err='';eeuuRender();}
+  }catch(e){
+    const t=String((e&&e.message)||e);
+    eeuuMsg('No se guardó: '+(/42501|row-level/i.test(t)?'falta desactivar RLS en stock_eeuu (ver arriba)':t.slice(0,160)),true);
+    if(/42501|row-level|PGRST205|42P01/i.test(t)&&!eeuu.err){eeuu.err=t;eeuuRender();}
+  }
 }
 function imprimirStockEeuu(){
   if(!eeuu.filas.length){alert('La lista está vacía.');return;}
@@ -13050,17 +13134,17 @@ function imprimirStockEeuu(){
     const ls=f.lotes.filter(eeuuLoteConDato);
     const lista=ls.length?ls:[eeuuNuevoLote()];
     lista.forEach((l,i)=>{
-      filasH+=`<tr class="${l.traido?'tr':''}">${i===0?`<td rowspan="${lista.length}" class="prod"><b>${remEsc(f.nombre)}</b><div class="sub">${remEsc([en(f.empresa_id),f.area,f.codigo].filter(Boolean).join(' · '))}</div></td>`:''}<td>${remEsc(l.lote)}</td><td class="num">${remEsc(l.cant)}</td><td class="chk">${l.traido?'✓':''}</td>${i===0?`<td rowspan="${lista.length}" class="num"><b>${eeuuFmt(eeuuTotalFila(f))}</b></td>`:''}</tr>`;
+      filasH+=`<tr class="${l.fSalida?'sal':''}">${i===0?`<td rowspan="${lista.length}" class="prod"><b>${remEsc(f.nombre)}</b><div class="sub">${remEsc([en(f.empresa_id),f.area,f.codigo].filter(Boolean).join(' · '))}</div></td>`:''}<td>${remEsc(l.lote)}</td><td class="num">${remEsc(l.cant)}</td><td>${eeuuFechaTxt(l.fCarga)}</td><td>${eeuuFechaTxt(l.fSalida)}</td>${i===0?`<td rowspan="${lista.length}" class="num"><b>${eeuuFmt(eeuuTotalFila(f))}</b></td>`:''}</tr>`;
     });
   });
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Stock EEUU</title><style>
     @page{size:A4 portrait;margin:12mm}body{font-family:Arial,sans-serif;font-size:12px;color:#111}
     h1{font-size:18px;margin:0 0 2px}.s{color:#555;margin-bottom:10px}
     table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px 6px;vertical-align:top}th{background:#eee;text-align:left}
-    .num{text-align:right}.chk{text-align:center;width:40px}.sub{font-size:10px;color:#666}
-    tr.tr td:not(.prod){background:${EEUU_BORDO};color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  </style></head><body><h1>Stock EEUU</h1><div class="s">${new Date().toLocaleDateString('es-AR')} · ${t.productos} productos · total ${eeuuFmt(t.cant)} · traído ${t.lotesTraidos} de ${t.lotes} lotes</div>
-  <table><thead><tr><th>Producto</th><th>Lote</th><th class="num">Cantidad</th><th class="chk">Traído</th><th class="num">Total</th></tr></thead><tbody>${filasH}</tbody></table>
+    .num{text-align:right}.sub{font-size:10px;color:#666}
+    tr.sal td:not(.prod):not(.num){background:${EEUU_BORDO};color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  </style></head><body><h1>Stock EEUU</h1><div class="s">${new Date().toLocaleDateString('es-AR')} · ${t.productos} productos · en EEUU ${eeuuFmt(t.enEeuu)} · salió ${eeuuFmt(t.salio)} (${t.lotesSalidos} de ${t.lotes} lotes)</div>
+  <table><thead><tr><th>Producto</th><th>Lote</th><th class="num">Cantidad</th><th>Carga</th><th>Salida</th><th class="num">En EEUU</th></tr></thead><tbody>${filasH}</tbody></table>
   <script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`;
   const w=window.open(URL.createObjectURL(new Blob([html],{type:'text/html'})),'_blank');
   if(!w)alert('El navegador bloqueó la ventana de impresión. Permití ventanas emergentes para el SOPE.');
