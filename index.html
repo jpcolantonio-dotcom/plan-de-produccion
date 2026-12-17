@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.421</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.422</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -24700,7 +24700,11 @@ async function remExtraerTextoPdf(file){
 // pedirlo de nuevo a Supabase) ----------
 function remAliasInfo(codigo){
   const m=mpData.find(x=>x.codigo===codigo);
-  return m?{alias:m.alias||'',nombre:m.nombre||''}:{alias:'',nombre:''};
+  if(!m)return{alias:'',nombre:''};
+  let alias=m.alias||'';
+  // v4.422: la caja de 24 (Atún, Sin sal, JH) no tiene alias propio: usa el de la misma variedad en otra presentación.
+  if(!alias){const b=distBaseNombre(m.nombre);const h=mpData.find(x=>x!==m&&x.alias&&distBaseNombre(x.nombre)===b);if(h)alias=h.alias;}
+  return{alias,nombre:m.nombre||''};
 }
 
 // ---------- Categorías configurables por producto ----------
@@ -25364,17 +25368,56 @@ function remResumenCajasPorCategoria(items){
   const extra=agrupado.filter(g=>!CATEGORIAS_PRODUCTO_SUGERIDAS.includes(g.categoria)).map(g=>({categoria:g.categoria,cajas:por[g.categoria]}));
   return[...conocidas,...extra];
 }
+// v4.422: Remito de un local de congelado: columnas Envío / Pedido (en cajas) y % de cumplimiento abajo.
+// El pedido sale de Pedidos de locales (pedidos_locales) de la misma fecha del remito y del mismo local.
+let remPedCtx=null; // {local, ped:{ALIAS:cajas pedidas}} o null
+async function remPrepararPedido(cliente,fecha){
+  remPedCtx=null;
+  if(!remClientePorCajas(cliente))return;
+  try{await cgCargarCfg();}catch(e){}
+  const local=cgLocalDeCliente(cliente,cg.cfg.locales,cg.cfg.claves);
+  if(!local)return;
+  const m=String(fecha||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(!m)return;
+  const iso=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  const rows=await get('pedidos_locales','fecha=eq.'+iso+'&local=eq.'+encodeURIComponent(local));
+  const ped={};
+  (rows||[]).forEach(r=>{Object.keys(r.items||{}).forEach(k=>{const p=pedNum((r.items[k]||{}).p);if(p!=null&&p>0)ped[k]=(ped[k]||0)+p;});});
+  if(Object.keys(ped).length)remPedCtx={local,ped};
+}
+function remKeyAliasItem(it){return pedKeyAlias(remAliasLimpio(remAliasInfo(it.codigo).alias));}
+function remEnvioPorAlias(items){
+  const t={};(items||[]).forEach(it=>{const k=remKeyAliasItem(it);if(!k)return;t[k]=(t[k]||0)+remCajasDeItem(it);});return t;
+}
+function remCumplimientoHtml(items){
+  const pc=remPedCtx;if(!pc)return '';
+  const env=remEnvioPorAlias(items);
+  let ped=0,ok=0;
+  Object.keys(pc.ped).forEach(k=>{ped+=pc.ped[k];ok+=Math.min(Math.max(env[k]||0,0),pc.ped[k]);});
+  if(!(ped>0))return '';
+  const r=x=>Math.round(x*100)/100;
+  return `<div class="cump-n">${Math.round(ok/ped*100)}%</div><div class="cump-d">${r(ok)} cajas enviadas de ${r(ped)} pedidas (por cajas, sin pasar lo pedido)</div>`;
+}
 function remBloquesHtml(grupos,porCajas){
+  const pc=porCajas?remPedCtx:null;
+  const envTot=pc?remEnvioPorAlias([].concat(...grupos.map(g=>g.items))):{};
+  const usados=new Set();
   return grupos.map(g=>`
     <div class="catblock">
       <div class="cath">${remEsc(g.categoria)}</div>
       <table>
-        ${porCajas?'<tr><th>Producto</th><th class="num">Cajas</th></tr>':'<tr><th>Producto</th><th class="num">Bandejas</th><th class="num">Unidades</th></tr>'}
+        ${pc?'<tr><th>Producto</th><th class="num">Envío</th><th class="num">Pedido</th></tr>':porCajas?'<tr><th>Producto</th><th class="num">Cajas</th></tr>':'<tr><th>Producto</th><th class="num">Bandejas</th><th class="num">Unidades</th></tr>'}
         ${g.items.map(it=>{
           const info=remAliasInfo(it.codigo);
           const nombre=remAliasLimpio(info.alias)||remNombreLimpio(it.descripcion);
           if(porCajas){
             const cj=Math.round(remCajasDeItem(it)*100)/100;
+            if(pc){
+              const k=pedKeyAlias(remAliasLimpio(info.alias));
+              let pedTxt='',falta=false;
+              if(k&&pc.ped[k]!=null&&!usados.has(k)){usados.add(k);pedTxt=Math.round(pc.ped[k]*100)/100;falta=(envTot[k]||0)+1e-9<pc.ped[k];}
+              return `<tr><td>${remEsc(nombre+remCantidadPorCajaTexto(it.descripcion))}</td><td class="num">${cj?cj:''}</td><td class="num"${falta?' style="font-weight:bold;background:#fde2e2"':''}>${pedTxt}</td></tr>`;
+            }
             return `<tr><td>${remEsc(nombre+remCantidadPorCajaTexto(it.descripcion))}</td><td class="num">${cj?cj:''}</td></tr>`;
           }
           const porCaja=it.tipo==='empanada'?'':remCantidadPorCajaTexto(it.descripcion);
@@ -25384,7 +25427,7 @@ function remBloquesHtml(grupos,porCajas){
       </table>
     </div>`).join('');
 }
-function remResumenInferiorHtml(resumenFilas,porCajas){
+function remResumenInferiorHtml(resumenFilas,porCajas,cumpHtml){
   const filasVacias=Array(6).fill('<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>').join('');
   return `
     <div class="resumen-wrap">
@@ -25397,13 +25440,17 @@ function remResumenInferiorHtml(resumenFilas,porCajas){
         <table><tr><th>Carro</th><th>Variedad</th><th class="num">Band reales</th><th class="num">Unid reales</th></tr>${filasVacias}</table>
       </div>
       <div class="resumen-col resumen-extra">
-        <div class="cumplimiento">Porcentaje de cumplimiento:</div>
+        <div class="cumplimiento">Porcentaje de cumplimiento:${cumpHtml||''}</div>
         <div class="firma"><div>Firma del responsable</div></div>
       </div>
     </div>
     <div class="nota-frio">* Se envía a sucursal empanadas con 24 hs de almacenamiento en cámara de congelado. Puede que el producto al tacto esté blando, con una temperatura promedio de -5°C. Por favor almacenar en equipo de frío rápidamente y dar seguimiento. Si no recupera en 24 horas, revisar el estado de congelado a -10°C y retener el producto.</div>`;
 }
-function remImprimir(remito,items,opts){
+async function remImprimir(remito,items,opts){
+  try{await remPrepararPedido(remito&&remito.cliente,remito&&remito.fecha);}catch(e){remPedCtx=null;}
+  return remImprimirBase(remito,items,opts);
+}
+function remImprimirBase(remito,items,opts){
   const esNC=remEsNotaCredito(items);
   // v4.273: vuelve a agrupar el listado por categoría FINA (Clásicas/Especiales/Premium/...), igual
   // que el resumen de abajo -- revierte el agrupado "amplio" sin discriminar de v4.264. Usa el mismo
@@ -25447,6 +25494,8 @@ function remImprimir(remito,items,opts){
     .resumen-col th,.resumen-col td{border:1px solid #999;padding:2px 4px;text-align:left}
     .resumen-col th.num,.resumen-col td.num{text-align:right}
     .resumen-extra .cumplimiento{font-size:8.5pt;font-weight:bold;padding:6px}
+    .cump-n{font-size:22pt;margin-top:8px}
+    .cump-d{font-size:7.5pt;font-weight:normal;margin-top:4px;line-height:1.3}
     .resumen-extra .firma{margin-top:auto;font-size:8pt;padding:6px}
     .resumen-extra .firma div{border-top:1px solid #333;padding-top:3px;text-align:center}
     .nota-frio{font-size:6.8pt;color:#333;margin-top:6px;line-height:1.3}
@@ -25461,7 +25510,7 @@ function remImprimir(remito,items,opts){
       <div><span style="color:#666">Cliente</span><b>${remEsc(remito.cliente||'-')}</b></div>
     </div>
     <div class="catgrid">${bloquesHtml}</div>
-    ${remResumenInferiorHtml(resumenFilas,porCajas)}
+    ${remResumenInferiorHtml(resumenFilas,porCajas,porCajas?remCumplimientoHtml(items):'')}
   ${opts&&opts.soloHtml?'':'<script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script>'}
   </body></html>`;
   if(opts&&opts.soloHtml)return html; // v4.331: para armar el PDF adjunto del correo
@@ -25474,7 +25523,12 @@ function remImprimir(remito,items,opts){
 // v4: imprime UNA hoja combinada para varios documentos (remitos + notas de crédito) del mismo
 // cliente/día -- misma pinta que remImprimir, pero con los ítems ya netos (remConsolidarItems) y la
 // cabecera listando todos los N° de remito incluidos en vez de uno solo.
-function remImprimirCombinado(guardados,opts){
+async function remImprimirCombinado(guardados,opts){
+  const p0=guardados&&guardados[0]&&guardados[0].remito;
+  try{await remPrepararPedido(p0&&p0.cliente,p0&&p0.fecha);}catch(e){remPedCtx=null;}
+  return remImprimirCombinadoBase(guardados,opts);
+}
+function remImprimirCombinadoBase(guardados,opts){
   const docs=guardados.map(g=>g.doc);
   const itemsCombinados=remConsolidarItems(docs);
   // v4.282: mismo criterio que remImprimir -- el listado de arriba se completa con las variedades
@@ -25515,6 +25569,8 @@ function remImprimirCombinado(guardados,opts){
     .resumen-col th,.resumen-col td{border:1px solid #999;padding:2px 4px;text-align:left}
     .resumen-col th.num,.resumen-col td.num{text-align:right}
     .resumen-extra .cumplimiento{font-size:8.5pt;font-weight:bold;padding:6px}
+    .cump-n{font-size:22pt;margin-top:8px}
+    .cump-d{font-size:7.5pt;font-weight:normal;margin-top:4px;line-height:1.3}
     .resumen-extra .firma{margin-top:auto;font-size:8pt;padding:6px}
     .resumen-extra .firma div{border-top:1px solid #333;padding-top:3px;text-align:center}
     .nota-frio{font-size:6.8pt;color:#333;margin-top:6px;line-height:1.3}
@@ -25529,7 +25585,7 @@ function remImprimirCombinado(guardados,opts){
       <div><span style="color:#666">Cliente</span><b>${remEsc(primero.cliente||'-')}</b></div>
     </div>
     <div class="catgrid">${bloquesHtml}</div>
-    ${remResumenInferiorHtml(resumenFilas,porCajas)}
+    ${remResumenInferiorHtml(resumenFilas,porCajas,porCajas?remCumplimientoHtml(itemsCombinados):'')}
   ${opts&&opts.soloHtml?'':'<script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script>'}
   </body></html>`;
   if(opts&&opts.soloHtml)return html;
@@ -25651,7 +25707,7 @@ async function remCorreoArmarAdjuntos(guardados){
   const fec=remCorreoNombreArchivo((p.fecha||'').replace(/\//g,'-'));
   // v4.412: "cuando le mandás el mail solo le manden el resumen de SOPE, no lo de Flexxus". Se adjunta UN solo PDF: el resumen
   // (mismo formato que el combinado, también con un único documento). Ya no se adjuntan los remitos individuales.
-  return[{filename:`Resumen_${cli}_${fec}.pdf`,content:await remHtmlAPdfBase64(remImprimirCombinado(guardados,{soloHtml:true}))}];
+  return[{filename:`Resumen_${cli}_${fec}.pdf`,content:await remHtmlAPdfBase64(await remImprimirCombinado(guardados,{soloHtml:true}))}];
 }
 function remCorreoCuerpoHtml(guardados,adj){
   const p=guardados[0].remito;
