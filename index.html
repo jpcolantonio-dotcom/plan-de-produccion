@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.409</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.420</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -324,6 +324,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <button class="proy-tab active" id="prodtab-plan" onclick="showProdSubTab('plan')"><i class="ti ti-calendar-week"></i> Planificación</button>
     <button class="proy-tab" id="prodtab-rell" onclick="showProdSubTab('rell')"><i class="ti ti-bowl-chopsticks"></i> Rellenos</button>
     <button class="proy-tab" id="prodtab-real" onclick="showProdSubTab('real')"><i class="ti ti-clipboard-check"></i> Prod. Real</button>
+    <button class="proy-tab" id="prodtab-cong" onclick="showProdSubTab('cong')"><i class="ti ti-snowflake"></i> Carga de congelado</button>
   </div>
 
   <!-- SUB-TAB PLANIFICACIÓN -->
@@ -374,6 +375,9 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <div style="font-size:12px;color:var(--text2);margin:-6px 0 10px">Se calcula automáticamente del plan de "Planificación": cambiar la semana acá también la cambia allá (y viceversa).</div>
     <div id="rell-content"></div>
   </div>
+
+  <!-- SUB-TAB CARGA DE CONGELADO (v4.411) -->
+  <div id="tab-cong" style="display:none"><div id="cg-carga-content"></div></div>
 
   <!-- SUB-TAB PROD. REAL -->
   <div id="tab-real" style="display:none">
@@ -1018,6 +1022,8 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <button class="proy-tab" id="stab-config" onclick="showStockSubTab('config')"><i class="ti ti-settings"></i> Configuración stock</button>
     <button class="proy-tab" id="stab-objetivo" onclick="showStockSubTab('objetivo')"><i class="ti ti-target-arrow"></i> Objetivo de stock</button>
     <button class="proy-tab" id="stab-eeuu" onclick="showStockSubTab('eeuu')"><i class="ti ti-flag"></i> Stock EEUU</button>
+    <button class="proy-tab" id="stab-congstock" onclick="showStockSubTab('congstock')"><i class="ti ti-snowflake"></i> Stock teórico congelado</button>
+    <button class="proy-tab" id="stab-proy" onclick="showStockSubTab('proy')"><i class="ti ti-chart-arrows-vertical"></i> Proyección semanal</button>
   </div>
   <!-- CONTEO DE STOCK MANUAL: el flujo de siempre (completar a mano por depósito) + la hoja de
        impresión por depósito, agrupados juntos porque son las dos caras de la misma tarea manual. -->
@@ -1226,6 +1232,35 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
       <span id="eeuu-msg" style="font-size:12px;color:var(--text3)"></span>
     </div>
     <div id="eeuu-content"></div>
+  </div>
+
+  <!-- STOCK TEÓRICO CONGELADO (v4.411) -->
+  <div id="stock-sub-congstock" style="display:none"><div id="cgs-content"></div></div>
+
+  <!-- PROYECCIÓN SEMANAL (v4.410): stock al día elegido + producción del período − venta estimada = stock al viernes siguiente. Solo lee. -->
+  <div id="stock-sub-proy" style="display:none">
+    <div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Cómo vas a quedar de stock: <b>stock</b> del día elegido (Flexxus o conteo manual) <b>+ producción</b> del período (el plan; en días ya pasados, lo real cargado) <b>− venta estimada</b> (promedio por día de la semana de los remitos de las últimas semanas; en días ya pasados, lo remitido). La venta de cada producto se puede corregir a mano (no se guarda). <b>Imprimir informe</b> arma la hoja para mandar los lunes.</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:.6rem;flex-wrap:wrap">
+      <select id="prs-esel" onchange="prs.ov={};renderProyeccionStock()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"></select>
+      <label style="font-size:13px;color:var(--text2)">Stock al:</label>
+      <input type="date" id="prs-fecha" onchange="prsCambioFecha()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+      <select id="prs-fuente" onchange="renderProyeccionStock()" title="De dónde sale el stock inicial" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="flexxus">Stock Flexxus</option><option value="manual">Conteo manual</option></select>
+      <label style="font-size:13px;color:var(--text2)">Proyectar hasta:</label>
+      <input type="date" id="prs-hasta" onchange="prs.ov={};renderProyeccionStock()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
+      <label style="font-size:13px;color:var(--text2)">Venta: promedio de las últimas</label>
+      <input type="number" id="prs-nsem" min="1" max="12" value="4" onchange="prs.ov={};renderProyeccionStock()" style="width:56px;padding:6px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+      <label style="font-size:13px;color:var(--text2)">semanas, ajuste</label>
+      <input type="text" inputmode="decimal" id="prs-ajuste" value="0" onchange="prsRecalcular()" title="Ej.: 20 para sumar 20% a la venta estimada (temporada alta)" style="width:56px;padding:6px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+      <label style="font-size:13px;color:var(--text2)">%</label>
+      <select id="prs-unid" onchange="prsPintar()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="cajas">En cajas</option><option value="unidades">En unidades</option></select>
+      <button class="btn btn-sm" onclick="renderProyeccionStock()"><i class="ti ti-refresh"></i> Calcular</button>
+      <button class="btn btn-sm btn-primary" id="prs-btn-imp" onclick="imprimirProyeccionStock()"><i class="ti ti-printer"></i> Imprimir informe</button>
+      <button class="btn btn-sm" onclick="prsCopiarResumen()" title="Copia un resumen corto para pegar en un mail o WhatsApp"><i class="ti ti-copy"></i> Copiar resumen</button>
+      <span id="prs-msg" style="font-size:12px;color:var(--text3)"></span>
+    </div>
+    <div id="prs-content"></div>
   </div>
 
 </div>
@@ -2079,12 +2114,13 @@ const TABS=['prod','cmp','inf','stock','rec','rrhh','ped','cfg','etq','rem'];
 let prodActiveSubTab='plan';
 function showProdSubTab(t){
   prodActiveSubTab=t;
-  ['plan','rell','real'].forEach(x=>{
+  ['plan','rell','real','cong'].forEach(x=>{
     document.getElementById('tab-'+x).style.display=x===t?'':'none';
     document.getElementById('prodtab-'+x).classList.toggle('active',x===t);
   });
   if(t==='real'){poblarPlanWsel();pS('rwsel');loadReal2()}
   if(t==='rell')initRellenos();
+  if(t==='cong')initCgCarga();
 }
 function T(t){
   if(!accGuardia(t))return; // v4.384: pestañas con clave
@@ -12807,7 +12843,7 @@ async function importarExcelFlexxusStock(input){
 // "Configuración stock" (Stock seguridad + Mix ventas + Depositos + Cantidad de producto por caja,
 // cosas que se configuran una vez y no todos los días).
 function showStockSubTab(t){
-  ['conteomanual','cargadep','flexxus','hist','config','objetivo','eeuu'].forEach(id=>{
+  ['conteomanual','cargadep','flexxus','hist','config','objetivo','eeuu','congstock','proy'].forEach(id=>{
     document.getElementById('stock-sub-'+id).style.display=id===t?'block':'none';
     document.getElementById('stab-'+id).classList.toggle('active',id===t);
   });
@@ -12821,6 +12857,983 @@ function showStockSubTab(t){
   if(t==='config')showConfigStockTab('seg');
   if(t==='objetivo')initObjetivoStock();
   if(t==='eeuu')renderStockEeuu();
+  if(t==='congstock')renderCgStock();
+  if(t==='proy')initProyeccionStock();
+}
+
+
+// ── CONGELADO (v4.411/413) ───────────────────────────────────────────────────────────────────────────────────────────
+// Pedido de Juan Pablo (16/12/2026): "una pestaña en producción, carga de congelado, donde pueda cargar toda la producción de
+// congelado de Planeta (criolla, hojaldre 13, planeta 15...) con cantidad de cajas y que automáticamente quede el lote grabado.
+// Eso va a un stock teórico: lo que ingresó menos las salidas. Las salidas con los pedidos de los locales de congelado (Sila Rayán,
+// Punta Alta, Puerto Madryn, Dorrego, Viedma y Walter Basta)". v4.413: las SALIDAS son lo que realmente salió, de los remitos de Flexxus
+// (Remitos: cliente = local, cajas = unidades ÷ "CAJA POR XXU."); el Excel de pedido de cada local va a Pedidos y es otra cosa.
+// Productos = todos los de las 4 áreas (Criollo 13, Hojaldre 13, Planeta, T&C 15; se pueden tildar otras).
+// Tablas: congelado_mov (entradas 'E' y salidas 'S', una fila por fecha+lote+producto / fecha+local+producto) y congelado_config.
+const CG_SQL_TABLA=`create table if not exists congelado_mov (
+  id text primary key,
+  tipo text not null,
+  fecha date not null,
+  prod_key text not null,
+  prod_id text,
+  producto text,
+  area text,
+  empresa_id text,
+  local text,
+  cajas numeric not null default 0,
+  lote text,
+  archivo text,
+  created_at timestamptz default now()
+);
+create table if not exists congelado_config (
+  id text primary key,
+  datos jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);`;
+const CG_SQL_RLS=['alter table congelado_mov disable row level security;','alter table congelado_config disable row level security;'];
+const CG_LOCALES_DEF=['ZELARRAYAN','PUNTA ALTA','CORONEL DORREGO','VIEDMA','PUERTO MADRYN','MONTE HERMOSO','TANDIL'];
+const CG_AJUSTE='AJUSTE / MERMA';
+const CG_AREAS_DEF=['CRIOLLO13','HOJALDRE13','PLANETA','TC15'];
+let cg={movs:[],remMovs:[],sinEmp:[],clientesRec:[],errRem:'',cfg:{locales:CG_LOCALES_DEF.slice(),areas:null,alias:{},claves:{}},cargado:false,puede:true,err:'',
+  fecha:'',lote:'',loteAuto:true,vals:{},orig:{},dirty:false,
+  vista:'stock',stockFecha:'',filtroTipo:'',filtroLocal:'',sal:null};
+
+// ── lógica pura (testeable) ──
+function cgNum(v){if(v==null)return null;let s=String(v).trim();if(s==='')return null;if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');s=s.replace(',','.');const n=parseFloat(s);return isFinite(n)?n:null;}
+function cgR(n){return Math.round((n||0)*1000)/1000;}
+function cgFmt(n){if(n==null||!isFinite(n))return '';return n.toLocaleString('es-AR',{maximumFractionDigits:2});}
+function cgFmtF(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));return m?`${m[3]}/${m[2]}/${m[1]}`:String(iso||'');}
+function cgA(s){return remEsc(s).replace(/"/g,'&quot;');}
+function cgKeyProd(p){return String(p.empresa_id)+'|'+normTxt(p.nombre);}
+function cgLoteAuto(fecha){return cgFmtF(fecha);}
+function cgAreaEsDefault(nombre){return CG_AREAS_DEF.includes(normTxt(nombre).replace(/ /g,''));}
+// Calcula el stock teórico. movs: filas de congelado_mov. hasta: 'YYYY-MM-DD' (incluye) o ''.
+// Devuelve Map key -> {key,producto,area,empresa_id,entr,sal,stock,lotes:[{lote,fecha,cajas,resta}],porLocal:{LOCAL:n}}.
+// Las salidas se descuentan del lote más viejo primero (FIFO); si salió más de lo que entró, stock queda negativo.
+function cgCalc(movs,hasta){
+  const m=new Map();
+  const get_=(r)=>{let o=m.get(r.prod_key);if(!o){o={key:r.prod_key,producto:r.producto||'',area:r.area||'',empresa_id:r.empresa_id||'',entr:0,sal:0,stock:0,lotes:[],porLocal:{}};m.set(r.prod_key,o);}
+    if(r.producto)o.producto=r.producto;if(r.area)o.area=r.area;return o;};
+  (movs||[]).forEach(r=>{
+    if(hasta&&String(r.fecha)>hasta)return;
+    const n=Number(r.cajas)||0;const o=get_(r);
+    if(r.tipo==='E'){o.entr+=n;o.lotes.push({lote:r.lote||'',fecha:String(r.fecha),cajas:n,resta:n});}
+    else if(r.tipo==='S'){o.sal+=n;const l=r.local||'';o.porLocal[l]=cgR((o.porLocal[l]||0)+n);}
+  });
+  m.forEach(o=>{
+    o.entr=cgR(o.entr);o.sal=cgR(o.sal);o.stock=cgR(o.entr-o.sal);
+    o.lotes.sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:0);
+    let s=o.sal;
+    o.lotes.forEach(l=>{const t=Math.min(Math.max(s,0),l.resta);l.resta=cgR(l.resta-t);s=cgR(s-t);});
+    o.lotes=o.lotes.filter(l=>l.resta>0);
+  });
+  return m;
+}
+// Empareja un alias del pedido con un producto de la lista: igualdad de alias/nombre/código; si no, contención única.
+function cgEmparejar(alias,prods){
+  const k=pedKeyAlias(alias);if(!k)return '';
+  const keysDe=p=>[pedKeyAlias(p.alias),pedKeyAlias(p.nombre),normTxt(p.codigo||'')].filter(Boolean);
+  const ex=prods.filter(p=>keysDe(p).includes(k));
+  if(ex.length===1)return ex[0].key;
+  if(ex.length>1)return ex[0].key;
+  if(k.length>=4){
+    const c=prods.filter(p=>keysDe(p).some(x=>x.length>=4&&(x.includes(k)||k.includes(x))));
+    if(c.length===1)return c[0].key;
+  }
+  return '';
+}
+
+// Remito de Flexxus -> local: el cliente del remito contiene la clave del local (por defecto el propio nombre del local).
+function cgLocalDeCliente(cliente,locales,claves){
+  const c=normTxt(String(cliente==null?'':cliente));
+  if(!c||c==='NULL')return '';
+  for(const l of locales){
+    const k=normTxt((claves&&claves[l])||l);
+    if(k&&c.includes(k))return l;
+    // sin prefijo (CORONEL DORREGO también matchea "DEPOSITO DORREGO")
+    const k2=k.replace(/^(CORONEL|CNEL|CRL|VILLA|DEPOSITO)\s+/,'');
+    if(k2&&k2!==k&&k2.length>=5&&c.includes(k2))return l;
+  }
+  return '';
+}
+function cgDescLimpia(d){return normTxt(String(d||'').replace(/\s+CAJA\s+POR\s+\d+\s*U\.?\s*$/i,''));}
+// Item de remito -> producto de la lista: código de Maestro, o descripción (sin "CAJA POR XXU.") igual al nombre/alias.
+function cgEmparejarRemito(it,prods,mapa){
+  const dk=cgDescLimpia(it.descripcion);
+  if(mapa&&mapa[dk]&&mapa[dk]!=='__IGN__')return mapa[dk];
+  const cod=normTxt(it.codigo||'');
+  if(cod){const h=prods.filter(p=>p.codigo&&normTxt(p.codigo)===cod);if(h.length)return h[0].key;}
+  const h2=prods.filter(p=>cgDescLimpia(p.nombre)===dk||normTxt(p.alias)===dk);
+  if(h2.length)return h2[0].key;
+  return '';
+}
+// ── productos y datos ──
+function cgEmpresasPlaneta(){return st.E.filter(e=>/PLANETA/.test(normTxt(e.nombre)));}
+function cgAreasDisponibles(){
+  const eids=new Set(cgEmpresasPlaneta().map(e=>String(e.id)));
+  return st.A.filter(a=>eids.has(String(a.empresa_id))&&normTxt(a.nombre)!=='RELLENOS')
+    .sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true}));
+}
+function cgAreasSel(){
+  const disp=cgAreasDisponibles();
+  if(Array.isArray(cg.cfg.areas))return new Set(cg.cfg.areas.map(String));
+  return new Set(disp.filter(a=>cgAreaEsDefault(a.nombre)).map(a=>String(a.id)));
+}
+function cgProductos(){
+  const sel=cgAreasSel();
+  const vistos=new Map();
+  st.Pr.forEach(p=>{
+    if(!p.area_id||!sel.has(String(p.area_id)))return;
+    const k=cgKeyProd(p);
+    if(!vistos.has(k))vistos.set(k,p);
+  });
+  const orden=cgAreasDisponibles().map(a=>String(a.id));
+  return [...vistos.values()].map(p=>({key:cgKeyProd(p),prodId:String(p.id),nombre:p.nombre,alias:simProdAlias(p),codigo:simProdCodigo(p),
+      area:simProdArea(p),areaId:String(p.area_id),empresa_id:String(p.empresa_id)}))
+    .sort((a,b)=>(orden.indexOf(a.areaId)-orden.indexOf(b.areaId))||a.nombre.localeCompare(b.nombre,'es'));
+}
+async function cgCargarTodo(liviano){
+  cg.err='';cg.puede=true;
+  if(!st.E.length||!st.Pr.length){const[em,ar,pr]=await Promise.all([get('empresas','order=nombre.asc'),get('areas','order=nombre.asc'),get('productos','order=nombre.asc')]);st.E=em||[];st.A=ar||[];st.Pr=pr||[];}
+  if(!mpData.length){try{await loadMateriasPrimas();}catch(e){}}
+  try{
+    let all=[],off=0;
+    for(;;){const rows=await get('congelado_mov',`select=*&order=fecha.asc,id.asc&limit=1000&offset=${off}`);all=all.concat(rows);if(rows.length<1000)break;off+=1000;}
+    cg.movs=all;
+  }catch(e){cg.puede=false;cg.err=String((e&&e.message)||e);cg.movs=[];}
+  if(!(await cgCargarCfg())&&cg.puede){cg.puede=false;cg.err='congelado_config: no se pudo leer';}
+  if(!liviano)await cgCargarSalidasRemitos();
+  cg.cargado=true;
+}
+async function cgCargarCfg(){
+  try{
+    const r=await get('congelado_config','id=eq.cfg');
+    const d=(r&&r[0]&&r[0].datos)||{};
+    cg.cfg.editado=!!d.editado;
+    cg.cfg.locales=(d.editado&&Array.isArray(d.locales)&&d.locales.length)?d.locales.map(String):CG_LOCALES_DEF.slice();
+    cg.cfg.areas=Array.isArray(d.areas)?d.areas.map(String):null;
+    cg.cfg.alias=(d.alias&&typeof d.alias==='object')?d.alias:{};
+    cg.cfg.claves=(d.claves&&typeof d.claves==='object')?d.claves:{};
+    return true;
+  }catch(e){cg.err=String((e&&e.message)||e);return false;}
+}
+// Salidas reales: remitos de Flexxus (Remitos) cuyo cliente es uno de los locales de congelado. Un mismo remito guardado varias
+// veces cuenta una sola vez (igual que Informes > Salidas); las notas de crédito vienen en negativo y devuelven stock.
+async function cgCargarSalidasRemitos(){
+  cg.remMovs=[];cg.sinEmp=[];cg.clientesRec=[];cg.errRem='';
+  try{
+    const rems=[];
+    for(let off=0;;off+=1000){
+      const page=await get('remitos',`select=id,numero,fecha,cliente,creado_en&order=creado_en.desc&limit=1000&offset=${off}`);
+      rems.push(...page);if(page.length<1000)break;
+    }
+    const vistos=new Map();
+    rems.forEach(r=>{
+      const k=String(r.numero||r.id);const prev=vistos.get(k);
+      const tc=x=>!!(x.cliente&&x.cliente!=='null');
+      if(!prev||(tc(r)&&!tc(prev))||(tc(r)===tc(prev)&&(r.creado_en||'')>(prev.creado_en||'')))vistos.set(k,r);
+    });
+    const unicos=[...vistos.values()];
+    const hace30=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+    const cli=new Map();
+    unicos.forEach(r=>{const f=salFechaARemito(r.fecha);if(f&&f>=hace30&&r.cliente&&r.cliente!=='null')cli.set(r.cliente,(cli.get(r.cliente)||0)+1);});
+    cg.clientesRec=[...cli.entries()].map(([c,n])=>({cliente:c,n,local:cgLocalDeCliente(c,cg.cfg.locales,cg.cfg.claves)})).sort((a,b)=>a.cliente.localeCompare(b.cliente,'es'));
+    const mios=unicos.map(r=>({r,local:cgLocalDeCliente(r.cliente,cg.cfg.locales,cg.cfg.claves),f:salFechaARemito(r.fecha)})).filter(x=>x.local&&x.f);
+    if(!mios.length)return;
+    const items={};
+    const ids=mios.map(x=>x.r.id);
+    for(let i=0;i<ids.length;i+=40){
+      const trozo=ids.slice(i,i+40);
+      for(let off=0;;off+=1000){
+        const filas=await get('remito_items',`select=remito_id,codigo,descripcion,unidades_reales,cantidad_mostrada,tipo&remito_id=in.(${trozo.join(',')})&limit=1000&offset=${off}`);
+        filas.forEach(it=>(items[it.remito_id]=items[it.remito_id]||[]).push(it));
+        if(filas.length<1000)break;
+      }
+    }
+    cg._remItems=items;cg._remMios=mios;
+  }catch(e){cg.errRem=String((e&&e.message)||e);cg._remItems={};cg._remMios=[];}
+}
+// Arma los movimientos de salida a partir de lo cargado (se rehace al cambiar áreas o asignaciones, sin volver a pedir datos).
+// v4.420: el remito de congelado trae el código "CAJA POR 48U." (Atún y Sin sal "CAJA POR 24U."): cajas = unidades ÷ lo que dice el código.
+// Si llegara un código sin "CAJA POR", se pasa a cajas con 48 unidades (24 en Atún y Sin sal).
+function cgCajasRemito(it,nombreProd){
+  const ur=it.unidades_reales!=null?it.unidades_reales:(it.cantidad_mostrada||0);
+  const m=String(it.descripcion||'').match(/CAJA\s+POR\s+(\d+)\s*U\.?/i);
+  if(m&&parseInt(m[1],10)>0)return ur/parseInt(m[1],10);
+  return ur/(distEsAtunSinSal(String(it.descripcion||'')+' '+String(nombreProd||''))?24:48);
+}
+function cgArmarSalidasRemitos(){
+  const prods=cgProductos();const pm=new Map(prods.map(p=>[p.key,p]));
+  const mapa=cg.cfg.alias||{};
+  const mv=[],sin=new Map();
+  (cg._remMios||[]).forEach(x=>{
+    ((cg._remItems||{})[x.r.id]||[]).forEach(it=>{
+      const dk=cgDescLimpia(it.descripcion);
+      if(mapa[dk]==='__IGN__')return;
+      const key=cgEmparejarRemito(it,prods,mapa);
+      const cajas=cgR(cgCajasRemito(it,(key&&pm.has(key))?pm.get(key).nombre:''));
+      if(!cajas)return;
+      if(!key||!pm.has(key)){
+        const o=sin.get(dk)||{dk,desc:String(it.descripcion||'').trim(),cajas:0,locales:new Set()};o.cajas=cgR(o.cajas+cajas);o.locales.add(x.local);sin.set(dk,o);return;
+      }
+      const p=pm.get(key);
+      mv.push({id:'R|'+x.r.id+'|'+(it.codigo||dk),tipo:'S',fecha:x.f,prod_key:key,prod_id:p.prodId,producto:p.nombre,area:p.area,empresa_id:p.empresa_id,local:x.local,cajas,lote:null,archivo:'Remito '+(x.r.numero||''),origen:'remito',created_at:x.f});
+    });
+  });
+  cg.remMovs=mv;
+  cg.sinEmp=[...sin.values()].sort((a,b)=>b.cajas-a.cajas);
+}
+function cgTodosMovs(){return cg.movs.concat(cg.remMovs||[]);}
+async function cgGuardarCfg(){
+  if(!cg.puede){cgMsg('No se guarda: falta crear las tablas (ver SQL arriba)',true);return;}
+  try{
+    const res=await fetch(`${SB}/rest/v1/congelado_config?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:'cfg',datos:{locales:cg.cfg.locales,editado:!!cg.cfg.editado,areas:cg.cfg.areas,alias:cg.cfg.alias,claves:cg.cfg.claves},updated_at:new Date().toISOString()})});
+    if(!res.ok)throw new Error(await res.text());
+    cgMsg('Guardado ✓');
+  }catch(e){cgMsg('No se guardó: '+String((e&&e.message)||e).slice(0,160),true);}
+}
+function cgMsg(t,err){
+  ['cg-msg','cgs-msg'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent=t||'';el.style.color=err?'var(--red)':'var(--text3)';}});
+}
+function cgBannerSQL(){
+  const t=cg.err;if(cg.puede)return '';
+  const falta=/PGRST205|42P01|Could not find the table|does not exist|schema cache|42501|row-level/i.test(t);
+  const pre='background:var(--bg2);padding:10px;border-radius:6px;overflow:auto;font-size:12px;margin:4px 0;white-space:pre-wrap';
+  if(!falta)return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>No se pudo leer lo guardado de congelado.</b> No se va a guardar hasta que se arregle.<div style="margin-top:6px;font-size:12px;color:var(--text2)">${remEsc(t.slice(0,300))}</div></div>`;
+  return `<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>Falta crear las tablas de congelado en Supabase (o tienen RLS activado).</b> Corré este SQL en el SQL Editor (en dos pasos) y después tocá Actualizar.
+    <div style="margin-top:8px;font-size:12px;color:var(--text2)">Paso 1 — tablas:</div><pre style="${pre}">${remEsc(CG_SQL_TABLA)}</pre>
+    <div style="font-size:12px;color:var(--text2)">Paso 2 — sin RLS (cada línea sola):</div><pre style="${pre}">${remEsc(CG_SQL_RLS.join('\n'))}</pre></div>`;
+}
+const CG_IN='padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
+
+// ── PRODUCCIÓN > Carga de congelado ──
+async function initCgCarga(){
+  const cont=document.getElementById('cg-carga-content');if(!cont)return;
+  if(!cg.fecha)cg.fecha=hoyLocal();
+  if(cg.loteAuto)cg.lote=cgLoteAuto(cg.fecha);
+  cont.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span></div>';
+  try{await cgCargarTodo(true);}catch(e){cont.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: ${remEsc(String((e&&e.message)||e))}</div>`;return;}
+  cgCargarValores();
+  cgRenderCarga();
+}
+function cgCargarValores(){
+  cg.orig={};cg.vals={};cg.dirty=false;
+  cg.movs.filter(r=>r.tipo==='E'&&String(r.fecha)===cg.fecha&&String(r.lote||'')===cg.lote).forEach(r=>{
+    cg.orig[r.prod_key]={id:r.id,cajas:Number(r.cajas)||0};
+    cg.vals[r.prod_key]=String(Number(r.cajas)||0).replace('.',',');
+  });
+}
+function cgSetFecha(v){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;
+  if(cg.dirty&&!confirm('Hay cantidades sin guardar. ¿Cambiar de fecha igual?')){document.getElementById('cg-fecha').value=cg.fecha;return;}
+  cg.fecha=v;if(cg.loteAuto)cg.lote=cgLoteAuto(v);
+  cgCargarValores();cgRenderCarga();
+}
+function cgSetLote(v){
+  v=String(v||'').trim();
+  if(cg.dirty&&!confirm('Hay cantidades sin guardar. ¿Cambiar de lote igual?')){document.getElementById('cg-lote').value=cg.lote;return;}
+  cg.lote=v||cgLoteAuto(cg.fecha);cg.loteAuto=(cg.lote===cgLoteAuto(cg.fecha));
+  cgCargarValores();cgRenderCarga();
+}
+function cgSetVal(key,v){
+  cg.vals[key]=v;cg.dirty=true;
+  cgActualizarTotalCarga();
+  const b=document.getElementById('cg-btn-guardar');if(b)b.classList.add('btn-primary');
+  cgMsg('Sin guardar');
+}
+function cgActualizarTotalCarga(){
+  let t=0;Object.keys(cg.vals).forEach(k=>{const n=cgNum(cg.vals[k]);if(n>0)t+=n;});
+  const el=document.getElementById('cg-total');if(el)el.textContent=cgFmt(cgR(t));
+}
+function cgToggleArea(id,on){
+  const disp=cgAreasDisponibles();
+  const sel=cgAreasSel();
+  if(on)sel.add(String(id));else sel.delete(String(id));
+  cg.cfg.areas=disp.map(a=>String(a.id)).filter(x=>sel.has(x));
+  cgGuardarCfg();
+  cgRenderCarga();
+  if(cg.vista!==undefined&&document.getElementById('cgs-content')&&document.getElementById('cgs-content').innerHTML)cgRenderStock();
+}
+function cgRenderCarga(){
+  const cont=document.getElementById('cg-carga-content');if(!cont)return;
+  const prods=cgProductos();
+  const disp=cgAreasDisponibles();const sel=cgAreasSel();
+  let h=cgBannerSQL();
+  h+=`<div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Cargá las <b>cajas</b> producidas de cada variedad. Al guardar queda grabado el <b>lote</b> (por defecto la fecha de producción) y suma al <b>Stock teórico de congelado</b> (Stock). Si volvés a cargar la misma fecha y lote, se corrige lo ya cargado.</div>`;
+  h+=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+    <label style="font-size:13px;color:var(--text2)">Fecha de producción</label>
+    <input type="date" id="cg-fecha" value="${cg.fecha}" onchange="cgSetFecha(this.value)" style="${CG_IN}"/>
+    <label style="font-size:13px;color:var(--text2)">Lote</label>
+    <input type="text" id="cg-lote" value="${cgA(cg.lote)}" onchange="cgSetLote(this.value)" style="${CG_IN};width:140px" title="Por defecto es la fecha. Se puede cambiar (ej. INICIAL para cargar el stock de arranque)"/>
+    <button class="btn btn-sm${cg.dirty?' btn-primary':''}" id="cg-btn-guardar" onclick="cgGuardarCarga()"><i class="ti ti-device-floppy"></i> Guardar carga</button>
+    <button class="btn btn-sm" onclick="initCgCarga()"><i class="ti ti-refresh"></i> Actualizar</button>
+    <span id="cg-msg" style="font-size:12px;color:var(--text3)"></span>
+    <span style="margin-left:auto;font-size:14px">Total cajas: <b id="cg-total">0</b></span>
+  </div>`;
+  h+=`<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:12px;color:var(--text2)"><b>Áreas:</b>${disp.map(a=>`<label style="display:flex;gap:4px;align-items:center"><input type="checkbox"${sel.has(String(a.id))?' checked':''} onchange="cgToggleArea('${a.id}',this.checked)"/> ${remEsc(a.nombre)}</label>`).join('')}</div>`;
+  if(!prods.length){
+    h+='<div class="empty">No hay productos en las áreas elegidas. Tildá las áreas que producen congelado.</div>';
+    cont.innerHTML=h;return;
+  }
+  h+='<div class="app-card"><div class="table-wrap"><table class="data-table"><thead><tr><th class="left">Producto</th><th style="width:140px">Cajas</th><th style="width:110px">Ya cargado</th></tr></thead><tbody>';
+  let area='';
+  prods.forEach(p=>{
+    if(p.area!==area){area=p.area;h+=`<tr><td colspan="3" class="left" style="background:var(--bg2);font-weight:600">${remEsc(area||'Sin área')}</td></tr>`;}
+    const yaDia=cg.movs.filter(r=>r.tipo==='E'&&r.prod_key===p.key&&String(r.fecha)===cg.fecha).reduce((a,r)=>a+(Number(r.cajas)||0),0);
+    const v=cg.vals[p.key]==null?'':cg.vals[p.key];
+    h+=`<tr><td class="left"><b>${remEsc(p.alias)}</b>${p.alias!==p.nombre?`<div style="font-size:11px;color:var(--text3)">${remEsc(p.nombre)}</div>`:''}</td>
+      <td><input type="text" inputmode="decimal" value="${cgA(v)}" data-k="${cgA(p.key)}" oninput="cgSetVal(this.dataset.k,this.value)" style="${CG_IN};width:100px;text-align:right"/></td>
+      <td style="font-size:12px;color:var(--text3)">${yaDia>0?cgFmt(cgR(yaDia))+' cajas ese día':''}</td></tr>`;
+  });
+  h+='</tbody></table></div></div>';
+  // últimas cargas
+  const grp=new Map();
+  cg.movs.filter(r=>r.tipo==='E').forEach(r=>{const k=r.fecha+'\u0001'+(r.lote||'');const o=grp.get(k)||{fecha:String(r.fecha),lote:r.lote||'',cajas:0,n:0};o.cajas+=Number(r.cajas)||0;o.n++;grp.set(k,o);});
+  const rec=[...grp.values()].sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:0).slice(0,12);
+  if(rec.length){
+    h+=`<div style="margin-top:16px;font-size:13px;font-weight:600;margin-bottom:6px">Últimas cargas</div><div class="app-card"><div class="table-wrap"><table class="data-table"><thead><tr><th class="left">Fecha</th><th class="left">Lote</th><th>Variedades</th><th>Cajas</th><th></th></tr></thead><tbody>`;
+    rec.forEach(o=>{h+=`<tr><td class="left">${cgFmtF(o.fecha)}</td><td class="left">${remEsc(o.lote)}</td><td>${o.n}</td><td>${cgFmt(cgR(o.cajas))}</td><td><button class="btn btn-sm" data-f="${o.fecha}" data-l="${cgA(o.lote)}" onclick="cgAbrirCarga(this.dataset.f,this.dataset.l)">Abrir</button></td></tr>`;});
+    h+='</tbody></table></div></div>';
+  }
+  cont.innerHTML=h;
+  cgActualizarTotalCarga();
+}
+function cgAbrirCarga(f,l){
+  if(cg.dirty&&!confirm('Hay cantidades sin guardar. ¿Abrir otra carga igual?'))return;
+  cg.fecha=f;cg.lote=l;cg.loteAuto=(l===cgLoteAuto(f));
+  cgCargarValores();cgRenderCarga();window.scrollTo({top:0,behavior:'smooth'});
+}
+async function cgGuardarCarga(){
+  if(!cg.puede){cgMsg('No se guarda: falta crear las tablas (ver SQL arriba)',true);return;}
+  const prods=cgProductos();
+  const up=[],borrar=[];
+  prods.forEach(p=>{
+    const n=cgNum(cg.vals[p.key]);const o=cg.orig[p.key];
+    if(n!=null&&n>0)up.push({id:o?o.id:`E|${cg.fecha}|${cg.lote}|${p.prodId}`,tipo:'E',fecha:cg.fecha,prod_key:p.key,prod_id:p.prodId,producto:p.nombre,area:p.area,empresa_id:p.empresa_id,local:null,cajas:n,lote:cg.lote,archivo:null});
+    else if(o)borrar.push(o.id);
+  });
+  if(!up.length&&!borrar.length){cgMsg('No hay nada para guardar');return;}
+  cgMsg('Guardando…');
+  try{
+    if(up.length){const res=await fetch(`${SB}/rest/v1/congelado_mov?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(up)});if(!res.ok)throw new Error(await res.text());}
+    for(const id of borrar)await del('congelado_mov',encodeURIComponent(id));
+    await cgCargarTodo(true);cgCargarValores();cgRenderCarga();
+    cgMsg(`Guardado ✓ (lote ${cg.lote})`);
+  }catch(e){
+    const t=String((e&&e.message)||e);
+    cgMsg('No se guardó: '+t.slice(0,160),true);
+    if(/42501|row-level|PGRST205|42P01/i.test(t)){cg.puede=false;cg.err=t;cgRenderCarga();}
+  }
+}
+
+// ── STOCK > Stock teórico de congelado ──
+async function renderCgStock(){
+  const cont=document.getElementById('cgs-content');if(!cont)return;
+  if(!cg.stockFecha)cg.stockFecha=hoyLocal();
+  cont.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span></div>';
+  try{await cgCargarTodo();}catch(e){cont.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: ${remEsc(String((e&&e.message)||e))}</div>`;return;}
+  cgRenderStock();
+}
+function cgSetVista(v){cg.vista=v;cgRenderStock();}
+function cgSetStockFecha(v){if(/^\d{4}-\d{2}-\d{2}$/.test(v)){cg.stockFecha=v;cgRenderStock();}}
+function cgFilasStock(){
+  const calc=cgCalc(cgTodosMovs(),cg.stockFecha);
+  const prods=cgProductos();
+  const orden=new Map();prods.forEach((p,i)=>orden.set(p.key,i));
+  const filas=[...calc.values()].filter(o=>o.entr!==0||o.sal!==0);
+  filas.sort((a,b)=>{const ia=orden.has(a.key)?orden.get(a.key):1e6,ib=orden.has(b.key)?orden.get(b.key):1e6;return ia-ib||(a.area||'').localeCompare(b.area||'','es')||a.producto.localeCompare(b.producto,'es');});
+  return filas;
+}
+function cgRenderStock(){
+  const cont=document.getElementById('cgs-content');if(!cont)return;
+  cgArmarSalidasRemitos();
+  const bt=(v,ic,t)=>`<button class="proy-tab${cg.vista===v?' active':''}" onclick="cgSetVista('${v}')"><i class="ti ${ic}"></i> ${t}</button>`;
+  let h=cgBannerSQL();
+  h+=`<div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Stock teórico = lo que entró (Producción &gt; Carga de congelado) menos lo que <b>salió</b> a los locales, que se toma solo de los <b>remitos de Flexxus</b> cargados en Remitos (el cliente del remito tiene que ser uno de los locales; las cajas = unidades ÷ lo que dice el código: "CAJA POR 48U.", y Atún / Sin sal "CAJA POR 24U."). El Excel de pedido de cada local va en Pedidos y no descuenta. Las salidas descuentan del lote más viejo primero. Si todavía no cargaste el stock con el que arrancás, cargalo en Producción &gt; Carga de congelado con lote <b>INICIAL</b> y la fecha de arranque.</div>`;
+  h+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+    ${bt('stock','ti-snowflake','Stock')}${bt('mov','ti-list-details','Movimientos')}
+    <label style="font-size:13px;color:var(--text2);margin-left:8px">Stock al día</label>
+    <input type="date" value="${cg.stockFecha}" onchange="cgSetStockFecha(this.value)" style="${CG_IN}"/>
+    <button class="btn btn-sm" onclick="cgAbrirSalida()" title="Para corregir diferencias de stock que no vienen de un remito"><i class="ti ti-adjustments"></i> Ajuste manual</button>
+    <button class="btn btn-sm" onclick="cgEditarLocales()"><i class="ti ti-building-store"></i> Locales</button>
+    <button class="btn btn-sm" onclick="renderCgStock()"><i class="ti ti-refresh"></i> Actualizar</button>
+    <button class="btn btn-sm" onclick="cgExportarExcel()"><i class="ti ti-file-spreadsheet"></i> Excel</button>
+    <button class="btn btn-sm" onclick="cgImprimirStock()"><i class="ti ti-printer"></i> Imprimir</button>
+    <span id="cgs-msg" style="font-size:12px;color:var(--text3)"></span>
+  </div>`;
+  h+=cg.vista==='mov'?cgHtmlMov():cgHtmlStock();
+  cont.innerHTML=h;
+}
+function cgLotesTxt(o){return o.lotes.map(l=>`${remEsc(l.lote||cgFmtF(l.fecha))}: <b>${cgFmt(l.resta)}</b>`).join(' · ');}
+function cgHtmlAvisos(){
+  let h='';
+  if(cg.errRem)h+=`<div class="alert alert-info" style="display:block;margin-bottom:10px">No pude leer los remitos de Flexxus: ${remEsc(cg.errRem.slice(0,200))}</div>`;
+  if(cg.sinEmp.length){
+    const prods=cgProductos();
+    const opt=`<option value="">— elegir —</option><option value="__IGN__">No es de congelado / ignorar</option>`+prods.map(p=>`<option value="${cgA(p.key)}">${remEsc(p.area)} · ${remEsc(p.alias)}</option>`).join('');
+    h+=`<div class="alert alert-info" style="display:block;margin-bottom:10px"><b>Salidas de remitos sin producto asignado</b> (no descuentan hasta que las asignes). Elegí a qué producto corresponde cada renglón, o "ignorar" si no es de congelado (burritos, pizzetas, etc.):
+      <table class="data-table" style="width:100%;margin-top:6px"><tbody>${cg.sinEmp.map(o=>`<tr><td class="left" style="font-size:12px">${remEsc(o.desc)}<div style="font-size:11px;color:var(--text3)">${[...o.locales].map(remEsc).join(', ')}</div></td><td style="width:70px">${cgFmt(o.cajas)}</td><td style="width:260px"><select data-k="${cgA(o.dk)}" onchange="cgAsignarDesc(this.dataset.k,this.value)" style="${CG_IN};max-width:250px">${opt}</select></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  const sinLocal=cg.clientesRec.filter(c=>!c.local);
+  h+=`<details style="margin-bottom:10px;font-size:12px;color:var(--text2)"><summary style="cursor:pointer">Clientes de remitos de los últimos 30 días (para verificar qué locales se están tomando)</summary>
+    <div style="margin-top:6px">${cg.clientesRec.length?cg.clientesRec.map(c=>`<div>${c.local?`<b style="color:var(--green)">✓ ${remEsc(c.local)}</b>`:'<span style="color:var(--text3)">—</span>'} · ${remEsc(c.cliente)} <span style="color:var(--text3)">(${c.n} remito${c.n!==1?'s':''})</span></div>`).join(''):'Sin remitos en ese período.'}
+    <div style="margin-top:6px;color:var(--text3)">Si un local no aparece con ✓, tocá "Locales" y escribí cómo figura el cliente en Flexxus (ej. PUNTA ALTA = DEPOSITO PUNTA ALTA).</div></div></details>`;
+  return h;
+}
+async function cgAsignarDesc(dk,v){
+  if(!v)return;
+  cg.cfg.alias[dk]=v;
+  await cgGuardarCfg();cgRenderStock();
+}
+function cgHtmlStock(){
+  const filas=cgFilasStock();
+  if(!filas.length)return cgHtmlAvisos()+'<div class="empty">Todavía no hay movimientos de congelado. Cargá producción en Producción &gt; Carga de congelado.</div>';
+  const locs=cg.cfg.locales.slice();
+  let h=cgHtmlAvisos()+'<div class="app-card"><div class="table-wrap"><table class="data-table"><thead><tr><th class="left">Producto</th><th>Entradas</th><th>Salidas</th><th>Stock teórico</th><th class="left">Lotes en stock (más viejo primero)</th></tr></thead><tbody>';
+  let area=null,tE=0,tS=0,tK=0,aE=0,aS=0,aK=0;
+  const cerrar=()=>{if(area!==null)h+=`<tr style="font-weight:600;background:var(--bg2)"><td class="left">Total ${remEsc(area||'Sin área')}</td><td>${cgFmt(cgR(aE))}</td><td>${cgFmt(cgR(aS))}</td><td>${cgFmt(cgR(aK))}</td><td></td></tr>`;aE=aS=aK=0;};
+  filas.forEach(o=>{
+    if(o.area!==area){cerrar();area=o.area;h+=`<tr><td colspan="5" class="left" style="background:var(--bg2);font-weight:600">${remEsc(area||'Sin área')}</td></tr>`;}
+    aE+=o.entr;aS+=o.sal;aK+=o.stock;tE+=o.entr;tS+=o.sal;tK+=o.stock;
+    const sl=Object.keys(o.porLocal).filter(k=>o.porLocal[k]).map(k=>`${remEsc(k)}: ${cgFmt(o.porLocal[k])}`).join(' · ');
+    h+=`<tr><td class="left"><b>${remEsc(o.producto)}</b>${sl?`<div style="font-size:11px;color:var(--text3)">Salidas: ${sl}</div>`:''}</td><td>${cgFmt(o.entr)}</td><td>${cgFmt(o.sal)}</td>
+      <td style="font-weight:700;${o.stock<0?'color:var(--red)':''}">${cgFmt(o.stock)}${o.stock<0?' <span title="Salió más de lo cargado: falta cargar producción o stock inicial" style="font-size:11px">⚠</span>':''}</td><td class="left" style="font-size:12px">${cgLotesTxt(o)||'<span style="color:var(--text3)">—</span>'}</td></tr>`;
+  });
+  cerrar();
+  h+=`<tr style="font-weight:700"><td class="left">TOTAL</td><td>${cgFmt(cgR(tE))}</td><td>${cgFmt(cgR(tS))}</td><td>${cgFmt(cgR(tK))}</td><td></td></tr>`;
+  h+='</tbody></table></div></div>';
+  // salidas por local (resumen)
+  const por={};cgTodosMovs().filter(r=>r.tipo==='S'&&(!cg.stockFecha||String(r.fecha)<=cg.stockFecha)).forEach(r=>{por[r.local||'']=cgR((por[r.local||'']||0)+(Number(r.cajas)||0));});
+  const ks=[...new Set([...locs,...Object.keys(por)])].filter(k=>por[k]);
+  if(ks.length)h+=`<div style="margin-top:12px;font-size:13px"><b>Salidas acumuladas por local:</b> ${ks.map(k=>`${remEsc(k)} <b>${cgFmt(por[k])}</b>`).join(' · ')}</div>`;
+  return h;
+}
+function cgMovsFiltrados(){
+  return cgTodosMovs().filter(r=>(!cg.filtroTipo||r.tipo===cg.filtroTipo)&&(!cg.filtroLocal||r.local===cg.filtroLocal))
+    .slice().sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:(a.created_at<b.created_at?1:-1));
+}
+function cgHtmlMov(){
+  const ls=[...new Set([...cg.cfg.locales,CG_AJUSTE,...cgTodosMovs().filter(r=>r.local).map(r=>r.local)])];
+  const rows=cgMovsFiltrados();
+  let h=`<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><select onchange="cg.filtroTipo=this.value;cgRenderStock()" style="${CG_IN}"><option value="">Entradas y salidas</option><option value="E"${cg.filtroTipo==='E'?' selected':''}>Solo entradas</option><option value="S"${cg.filtroTipo==='S'?' selected':''}>Solo salidas</option></select>
+    <select onchange="cg.filtroLocal=this.value;cgRenderStock()" style="${CG_IN}"><option value="">Todos los locales</option>${ls.map(l=>`<option value="${cgA(l)}"${cg.filtroLocal===l?' selected':''}>${remEsc(l)}</option>`).join('')}</select>
+    <span style="font-size:12px;color:var(--text3);align-self:center">${rows.length} movimiento${rows.length!==1?'s':''}${rows.length>400?' (se muestran los 400 más nuevos)':''}</span></div>`;
+  if(!rows.length)return h+'<div class="empty">Sin movimientos.</div>';
+  h+='<div class="app-card"><div class="table-wrap"><table class="data-table"><thead><tr><th class="left">Fecha</th><th class="left">Tipo</th><th class="left">Producto</th><th class="left">Local / Lote</th><th>Cajas</th><th class="left">Archivo</th><th></th></tr></thead><tbody>';
+  rows.slice(0,400).forEach(r=>{
+    h+=`<tr><td class="left">${cgFmtF(r.fecha)}</td><td class="left" style="color:${r.tipo==='E'?'var(--green)':'var(--red)'}">${r.tipo==='E'?'Entrada':'Salida'}</td><td class="left">${remEsc(r.producto||'')}<div style="font-size:11px;color:var(--text3)">${remEsc(r.area||'')}</div></td><td class="left">${remEsc(r.tipo==='E'?(r.lote||''):(r.local||''))}</td><td>${cgFmt(Number(r.cajas)||0)}</td><td class="left" style="font-size:11px;color:var(--text3)">${remEsc(r.archivo||'')}</td>
+      <td>${r.origen==='remito'?'<span style="font-size:11px;color:var(--text3)">Remito</span>':`<button class="btn btn-sm" title="Borrar este movimiento" data-id="${cgA(r.id)}" onclick="cgBorrarMov(this.dataset.id)"><i class="ti ti-trash"></i></button>`}</td></tr>`;
+  });
+  return h+'</tbody></table></div></div>';
+}
+async function cgBorrarMov(id){
+  const r=cg.movs.find(x=>x.id===id);if(!r)return;
+  if(!confirm(`¿Borrar este movimiento?\n${r.tipo==='E'?'Entrada':'Salida'} ${cgFmtF(r.fecha)} · ${r.producto} · ${cgFmt(Number(r.cajas)||0)} cajas${r.local?' · '+r.local:''}`))return;
+  try{await del('congelado_mov',encodeURIComponent(id));await cgCargarTodo(true);cgRenderStock();}
+  catch(e){cgMsg('No se pudo borrar: '+String((e&&e.message)||e).slice(0,160),true);}
+}
+
+// ── locales ──
+function cgEditarLocales(){
+  let ov=document.getElementById('modal-cg-loc');
+  if(!ov){ov=document.createElement('div');ov.className='modal-overlay';ov.id='modal-cg-loc';ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});document.body.appendChild(ov);}
+  ov.innerHTML=`<div class="modal" style="width:420px"><div class="modal-title"><i class="ti ti-building-store"></i> Locales de congelado</div>
+    <div class="modal-sub">Un local por renglón. Para tomar las salidas de los remitos de Flexxus, el cliente del remito tiene que contener el nombre del local; si en Flexxus figura distinto, escribilo después del signo =, por ejemplo: <b>PUNTA ALTA = DEPOSITO PUNTA ALTA</b>.</div>
+    <textarea id="cg-loc-txt" rows="8" style="${CG_IN};width:100%;margin:10px 0">${remEsc(cg.cfg.locales.map(l=>cg.cfg.claves[l]?l+' = '+cg.cfg.claves[l]:l).join('\n'))}</textarea>
+    <div class="modal-actions"><button class="btn" onclick="document.getElementById('modal-cg-loc').remove()">Cancelar</button><button class="btn btn-primary" onclick="cgGuardarLocales()">Guardar</button></div></div>`;
+  ov.classList.add('open');ov.style.display='flex';
+}
+async function cgGuardarLocales(){
+  const lineas=document.getElementById('cg-loc-txt').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!lineas.length){alert('Dejá al menos un local.');return;}
+  const locales=[],claves={};
+  lineas.forEach(l=>{const i=l.indexOf('=');const n=(i>=0?l.slice(0,i):l).trim().toUpperCase();if(!n)return;if(!locales.includes(n))locales.push(n);if(i>=0&&l.slice(i+1).trim())claves[n]=l.slice(i+1).trim().toUpperCase();});
+  cg.cfg.locales=locales;cg.cfg.claves=claves;cg.cfg.editado=true;
+  document.getElementById('modal-cg-loc').remove();
+  await cgGuardarCfg();await cgCargarSalidasRemitos();cgRenderStock();
+}
+
+// ── salidas: pedido de un local ──
+function cgAbrirSalida(){
+  cg.sal={local:CG_AJUSTE,fecha:hoyLocal(),archivo:'',rows:[{alias:'(manual)',key:'',cajas:''}],aviso:''};
+  cgModalSalida();
+}
+function cgModalSalida(){
+  const s=cg.sal;if(!s)return;
+  let ov=document.getElementById('modal-cg-sal');
+  if(!ov){ov=document.createElement('div');ov.className='modal-overlay';ov.id='modal-cg-sal';ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});document.body.appendChild(ov);}
+  const prods=cgProductos();
+  const opt=k=>`<option value="">— no cargar —</option>`+prods.map(p=>`<option value="${cgA(p.key)}"${p.key===k?' selected':''}>${remEsc(p.area)} · ${remEsc(p.alias)}</option>`).join('');
+  const locs=[...cg.cfg.locales,CG_AJUSTE];
+  let filas='';
+  s.rows.forEach((r,i)=>{
+    filas+=`<tr><td class="left" style="font-size:12px">${remEsc(r.alias||'')}</td>
+      <td class="left"><select onchange="cg.sal.rows[${i}].key=this.value" style="${CG_IN};max-width:260px;${r.key?'':'border-color:var(--red)'}">${opt(r.key)}</select></td>
+      <td><input type="text" inputmode="decimal" value="${cgA(String(r.cajas).replace('.',','))}" oninput="cg.sal.rows[${i}].cajas=this.value" style="${CG_IN};width:80px;text-align:right"/></td>
+      <td><button class="btn btn-sm" onclick="cg.sal.rows.splice(${i},1);cgModalSalida()"><i class="ti ti-x"></i></button></td></tr>`;
+  });
+  const ex=cg.movs.filter(r=>r.tipo==='S'&&String(r.fecha)===s.fecha&&r.local===s.local).length;
+  ov.innerHTML=`<div class="modal" style="width:760px;max-width:95vw;max-height:88vh;overflow-y:auto">
+    <div class="modal-title"><i class="ti ti-adjustments"></i> Ajuste manual de salida</div>
+    <div class="modal-sub">Las salidas reales vienen solas de los remitos de Flexxus. Usá esto solo para corregir diferencias (rotura, merma, conteo): elegí "AJUSTE / MERMA" y cargá cajas (en AJUSTE, un número negativo suma stock).</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+      <select onchange="cg.sal.local=this.value;cgModalSalida()" style="${CG_IN}">${locs.map(l=>`<option value="${cgA(l)}"${l===s.local?' selected':''}>${remEsc(l)}</option>`).join('')}</select>
+      <input type="date" value="${s.fecha}" onchange="cg.sal.fecha=this.value;cgModalSalida()" style="${CG_IN}"/>
+    </div>
+    ${s.aviso?`<div class="alert alert-info" style="display:block;margin-bottom:8px">${remEsc(s.aviso)}</div>`:''}
+    ${ex?`<div style="font-size:12px;color:var(--amber);margin-bottom:6px">Ya hay ${ex} renglón${ex!==1?'es':''} de salida de ${remEsc(s.local)} el ${cgFmtF(s.fecha)}: al confirmar se reemplazan.</div>`:''}
+    <table class="data-table" style="width:100%"><thead><tr><th class="left">Alias del pedido</th><th class="left">Producto</th><th>Cajas</th><th></th></tr></thead><tbody>${filas||'<tr><td colspan="4" style="color:var(--text3);padding:12px">Sin renglones todavía.</td></tr>'}</tbody></table>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="cg.sal.rows.push({alias:'(manual)',key:'',cajas:''});cgModalSalida()"><i class="ti ti-plus"></i> Agregar renglón</button></div>
+    <div class="modal-actions" style="margin-top:12px"><button class="btn" onclick="document.getElementById('modal-cg-sal').remove()">Cancelar</button><button class="btn btn-primary" onclick="cgConfirmarSalida()">Confirmar salida</button></div></div>`;
+  ov.classList.add('open');ov.style.display='flex';
+}
+async function cgConfirmarSalida(){
+  const s=cg.sal;if(!s)return;
+  if(!cg.puede){alert('Faltan crear las tablas de congelado (ver el SQL en la pantalla).');return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s.fecha)){alert('Elegí la fecha.');return;}
+  const prods=cgProductos();const pm=new Map(prods.map(p=>[p.key,p]));
+  const agr=new Map();let sinProd=0;
+  s.rows.forEach(r=>{
+    const n=cgNum(r.cajas);if(n==null||n===0)return;
+    if(!r.key||!pm.has(r.key)){sinProd++;return;}
+    if(n<0&&s.local!==CG_AJUSTE)return;
+    agr.set(r.key,cgR((agr.get(r.key)||0)+n));
+  });
+  if(!agr.size){alert('No hay renglones con producto y cantidad para guardar.');return;}
+  if(sinProd&&!confirm(`${sinProd} renglón${sinProd!==1?'es':''} sin producto asignado no se van a cargar. ¿Seguir?`))return;
+  const up=[...agr.entries()].map(([k,n])=>{const p=pm.get(k);return{id:`S|${s.fecha}|${s.local}|${p.prodId}`,tipo:'S',fecha:s.fecha,prod_key:k,prod_id:p.prodId,producto:p.nombre,area:p.area,empresa_id:p.empresa_id,local:s.local,cajas:n,lote:null,archivo:s.archivo||null};});
+  const idsNuevos=new Set(up.map(u=>u.id));
+  const viejos=cg.movs.filter(r=>r.tipo==='S'&&String(r.fecha)===s.fecha&&r.local===s.local&&!idsNuevos.has(r.id)).map(r=>r.id);
+  try{
+    const res=await fetch(`${SB}/rest/v1/congelado_mov?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(up)});
+    if(!res.ok)throw new Error(await res.text());
+    for(const id of viejos)await del('congelado_mov',encodeURIComponent(id));
+    document.getElementById('modal-cg-sal').remove();cg.sal=null;
+    await cgCargarTodo(true);cgRenderStock();
+    cgMsg(`Salida guardada ✓ (${up.length} producto${up.length!==1?'s':''})`);
+  }catch(e){alert('No se pudo guardar: '+String((e&&e.message)||e).slice(0,300));}
+}
+
+// ── Excel / impresión ──
+async function cgExportarExcel(){
+  const filas=cgFilasStock();
+  if(!filas.length){alert('No hay datos para exportar.');return;}
+  try{await pedAsegurarXLSX();}catch(e){alert(String((e&&e.message)||e));return;}
+  const aoa=[['Área','Producto','Entradas','Salidas','Stock teórico','Lotes en stock']];
+  filas.forEach(o=>aoa.push([o.area,o.producto,o.entr,o.sal,o.stock,o.lotes.map(l=>`${l.lote||cgFmtF(l.fecha)}: ${l.resta}`).join(' · ')]));
+  const n=aoa.length;
+  aoa.push(['','TOTAL',{f:`SUM(C2:C${n})`},{f:`SUM(D2:D${n})`},{f:`SUM(E2:E${n})`},'']);
+  const ws=window.XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:18},{wch:46},{wch:10},{wch:10},{wch:14},{wch:50}];
+  ws['!autofilter']={ref:`A1:F${n}`};
+  const wb=window.XLSX.utils.book_new();window.XLSX.utils.book_append_sheet(wb,ws,'Stock congelado');
+  window.XLSX.writeFile(wb,`stock_congelado_${cg.stockFecha||hoyLocal()}.xlsx`);
+}
+function cgImprimirStock(){
+  const filas=cgFilasStock();
+  if(!filas.length){alert('No hay datos para imprimir.');return;}
+  let body='',area=null,tE=0,tS=0,tK=0;
+  filas.forEach(o=>{
+    if(o.area!==area){area=o.area;body+=`<tr><td colspan="5" class="ar">${remEsc(area||'Sin área')}</td></tr>`;}
+    tE+=o.entr;tS+=o.sal;tK+=o.stock;
+    body+=`<tr><td>${remEsc(o.producto)}</td><td class="n">${cgFmt(o.entr)}</td><td class="n">${cgFmt(o.sal)}</td><td class="n"><b>${cgFmt(o.stock)}</b></td><td class="l">${o.lotes.map(l=>`${remEsc(l.lote||cgFmtF(l.fecha))}: ${cgFmt(l.resta)}`).join(' · ')}</td></tr>`;
+  });
+  body+=`<tr class="tot"><td>TOTAL</td><td class="n">${cgFmt(cgR(tE))}</td><td class="n">${cgFmt(cgR(tS))}</td><td class="n">${cgFmt(cgR(tK))}</td><td></td></tr>`;
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Stock teórico congelado</title><style>
+    @page{size:A4 portrait;margin:12mm}body{font-family:Arial,sans-serif;font-size:11px;color:#111}h1{font-size:17px;margin:0 0 2px}.s{color:#555;margin-bottom:8px}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:4px 6px}th{background:#eee;text-align:left}.n{text-align:right}.l{font-size:10px}.ar{background:#ddd;font-weight:bold}.tot td{font-weight:bold;background:#f3f3f3}</style></head><body>
+    <h1>Stock teórico de congelado</h1><div class="s">Al ${cgFmtF(cg.stockFecha||hoyLocal())} · cajas</div>
+    <table><thead><tr><th>Producto</th><th>Entradas</th><th>Salidas</th><th>Stock</th><th>Lotes en stock</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+  const w=window.open(URL.createObjectURL(new Blob([html],{type:'text/html'})),'_blank');
+  if(!w)alert('El navegador bloqueó la ventana de impresión.');
+}
+
+// ── PROYECCIÓN SEMANAL DE STOCK (v4.410) ─────────────────────────────────────────────────────────────
+// Pedido de Juan Pablo (16/12/2026, por llamada): "sope tenemos que hacer el stock que hay actual, del día, por ejemplo,
+// viernes, con lo que se va a vender la semana que viene, se resta menos lo que se va, más lo que se va a producir. Para
+// saber cómo vamos a quedar al viernes de la semana siguiente" + "poder mandar un informe todos los lunes".
+// Stock final = stock al día elegido (Flexxus o conteo manual) + producción del período (plan; en días ya pasados, lo real
+// cargado si hay) − salida del período. La salida se estima con el promedio por día de la semana de los remitos guardados
+// (Remitos, mismo dato que Informes > Salidas) de las últimas N semanas completas; en días ya pasados del período se usa lo
+// remitido ese día. Todo se calcula en UNIDADES y se muestra en cajas (unidades por caja de "CAJA POR XXU." o de Stock >
+// Configuración > Cantidad de producto por caja). La venta estimada de cada producto se puede corregir a mano (no se guarda).
+// Sin tablas ni SQL nuevos: solo lee.
+// <prs-puro>
+function prsAddDias(iso,n){return new Date(Date.parse(iso+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);}
+function prsDiaSem(iso){return(new Date(iso+'T00:00:00Z').getUTCDay()+6)%7;} // 0=lunes … 6=domingo
+function prsLunes(iso){return prsAddDias(iso,-prsDiaSem(iso));}
+function prsUltimoViernes(hoyIso){const d=prsDiaSem(hoyIso);return prsAddDias(hoyIso,-((d-4+7)%7));}
+function prsFechaRemito(f){const m=String(f||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;const m2=String(f||'').match(/^(\d{4}-\d{2}-\d{2})/);return m2?m2[1]:null;}
+function prsUjcDeNombre(txt){const m=String(txt||'').match(/CAJA\s+POR\s+(\d+)\s*U/i);return m&&parseInt(m[1],10)>0?parseInt(m[1],10):0;}
+// El mismo remito guardado varias veces (cada reimpresión lo vuelve a guardar) cuenta una sola vez (mismo criterio que Salidas).
+function prsDedupRemitos(remitos){
+  const vistos=new Map();
+  const tieneCli=x=>!!(x.cliente&&x.cliente!=='null');
+  (remitos||[]).forEach(r=>{
+    const k=String(r.numero||r.id);const prev=vistos.get(k);
+    if(!prev||(tieneCli(r)&&!tieneCli(prev))||(tieneCli(r)===tieneCli(prev)&&(r.creado_en||'')>(prev.creado_en||'')))vistos.set(k,r);
+  });
+  return[...vistos.values()];
+}
+// Cálculo puro. inp = {
+//   productos:[{id,area,nombre,alias,ujc,stockMaxCajas}], stockU:{pid:unidades}, prodU:{pid:unidades del período},
+//   salidasDia:[{fecha,codigo,unidades}] (remitos ya deduplicados, todas las fechas), codigoAPid:{codigo:pid},
+//   desde, hasta (período: desde = día siguiente al stock, inclusive ambos), baseIni, baseFin (semanas base para el promedio),
+//   nSem, hoy, ajustePct, ov:{pid:unidades de venta corregida a mano} }
+function prsArmar(inp){
+  const dias=[];for(let d=inp.desde;d<=inp.hasta;d=prsAddDias(d,1))dias.push(d);
+  const conRemito=new Set();
+  const prom={};          // pid -> [7] unidades promedio por día de semana
+  const realPeriodo={};   // pid -> unidades remitidas en días ya pasados del período
+  const sinProducto={};   // codigo -> unidades (base) que no se pudieron asignar a un producto
+  (inp.salidasDia||[]).forEach(s=>{if(s.fecha)conRemito.add(s.fecha);});
+  (inp.salidasDia||[]).forEach(s=>{
+    if(!s.fecha||!s.unidades)return;
+    const pid=inp.codigoAPid[String(s.codigo)];
+    if(s.fecha>=inp.baseIni&&s.fecha<=inp.baseFin){
+      if(pid==null){sinProducto[s.codigo]=(sinProducto[s.codigo]||0)+s.unidades;return;}
+      (prom[pid]=prom[pid]||[0,0,0,0,0,0,0])[prsDiaSem(s.fecha)]+=s.unidades/inp.nSem;
+    }
+    if(pid!=null&&s.fecha>=inp.desde&&s.fecha<=inp.hasta&&s.fecha<inp.hoy)realPeriodo[pid]=(realPeriodo[pid]||0)+s.unidades;
+  });
+  // Días del período que ya pasaron y tienen remitos cargados: se usa lo real; el resto, el promedio.
+  const diasReales=dias.filter(d=>d<inp.hoy&&conRemito.has(d));
+  const diasEstim=dias.filter(d=>!diasReales.includes(d));
+  const fac=1+(Number(inp.ajustePct)||0)/100;
+  const filas=(inp.productos||[]).map(p=>{
+    const pr=prom[p.id]||[0,0,0,0,0,0,0];
+    const semanal=pr.reduce((a,v)=>a+v,0);
+    const estim=diasEstim.reduce((a,d)=>a+pr[prsDiaSem(d)],0)*fac;
+    const auto=(realPeriodo[p.id]||0)+estim;
+    const manual=inp.ov&&inp.ov[p.id]!=null;
+    const venta=manual?Number(inp.ov[p.id])||0:auto;
+    const stock=inp.stockU[p.id]!=null?inp.stockU[p.id]:null;
+    const prod=inp.prodU[p.id]||0;
+    const final=(stock||0)+prod-venta;
+    const ventaDia=semanal*fac/7;
+    const cobertura=ventaDia>0?final/ventaDia:null;
+    const maxU=p.stockMaxCajas&&p.ujc?p.stockMaxCajas*p.ujc:null;
+    let estado='ok';
+    if(final<0)estado='falta';else if(maxU!=null&&final>maxU)estado='sobre';else if(cobertura!=null&&cobertura<3)estado='bajo';
+    return{...p,stock,sinStock:stock==null,prod,venta,ventaAuto:auto,manual,semanal:semanal*fac,final,cobertura,maxU,estado};
+  }).filter(f=>f.stock||f.prod||f.venta||f.semanal);
+  const tot=k=>filas.reduce((a,f)=>a+(f[k]||0),0);
+  return{filas,dias,diasReales,diasEstim,sinProducto,
+    totales:{stock:tot('stock'),prod:tot('prod'),venta:tot('venta'),final:tot('final')},
+    nFalta:filas.filter(f=>f.estado==='falta').length,nSobre:filas.filter(f=>f.estado==='sobre').length,nBajo:filas.filter(f=>f.estado==='bajo').length};
+}
+// Pasa unidades a la unidad de pantalla: en cajas cuando se sabe cuántas entran; si no, unidades (marcado "u.").
+function prsEnUnidad(u,ujc,modo){
+  if(u==null)return null;
+  if(modo==='cajas'&&ujc>0)return{v:Math.round(u/ujc*10)/10,u:''};
+  return{v:Math.round(u),u:modo==='cajas'?' u.':''};
+}
+// </prs-puro>
+
+let prs={ov:{},ultimo:null};
+
+function initProyeccionStock(){
+  const se=document.getElementById('prs-esel');
+  if(se&&!se.options.length){
+    st.E.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.nombre;se.appendChild(o)});
+    const pl=st.E.find(e=>/PLANETA/i.test(e.nombre||''))||st.E[0];if(pl)se.value=pl.id;
+  }
+  const f=document.getElementById('prs-fecha'),h=document.getElementById('prs-hasta');
+  if(f&&!f.value)f.value=prsUltimoViernes(hoyLocal());
+  if(h&&!h.value)h.value=prsAddDias(f.value,7);
+  if(!prs.ultimo)renderProyeccionStock();
+}
+function prsCambioFecha(){
+  const f=document.getElementById('prs-fecha').value,h=document.getElementById('prs-hasta');
+  if(f)h.value=prsAddDias(f,7);
+  prs.ov={};renderProyeccionStock();
+}
+
+// Asigna cada artículo terminado de Flexxus (materias_primas tipo terminado con código) a UN producto de la empresa:
+// primero el que lo tiene vinculado (mp_id), si no por nombre (mismo criterio que Objetivo de stock), quedándose con el
+// nombre más largo para que "EMPANADA DE CARNE" no se lleve a "EMPANADA DE CARNE PICANTE".
+function prsMapearArticulos(eid){
+  const prods=st.Pr.filter(p=>p.empresa_id===eid);
+  const porPid={},codigoAPid={};
+  mpData.filter(m=>m.tipo==='terminado'&&m.codigo).forEach(m=>{
+    const mn=normTxt(m.nombre);
+    let elegido=prods.find(p=>p.mp_id===m.id);
+    if(!elegido){
+      const cands=prods.filter(p=>{const pn=normTxt(p.nombre);return pn&&(mn===pn||mn.startsWith(pn)||pn.startsWith(mn));});
+      cands.sort((a,b)=>normTxt(b.nombre).length-normTxt(a.nombre).length);
+      elegido=cands[0];
+    }
+    if(!elegido)return;
+    (porPid[elegido.id]=porPid[elegido.id]||[]).push(m);
+    codigoAPid[String(m.codigo)]=elegido.id;
+  });
+  return{porPid,codigoAPid};
+}
+
+async function prsCargarRemitos(ini,fin){
+  const remitos=[];
+  for(let off=0;;off+=1000){
+    const page=await get('remitos',`select=id,numero,fecha,cliente,creado_en&order=creado_en.desc&limit=1000&offset=${off}`);
+    remitos.push(...page);
+    if(page.length<1000)break;
+  }
+  const enRango=prsDedupRemitos(remitos).map(r=>({...r,iso:prsFechaRemito(r.fecha)})).filter(r=>r.iso&&r.iso>=ini&&r.iso<=fin);
+  const fechaDe={};enRango.forEach(r=>fechaDe[r.id]=r.iso);
+  const salidas=[];
+  const ids=enRango.map(r=>r.id);
+  for(let i=0;i<ids.length;i+=40){
+    const trozo=ids.slice(i,i+40);
+    for(let off=0;;off+=1000){
+      const filas=await get('remito_items',`select=remito_id,codigo,unidades_reales,cantidad_mostrada&remito_id=in.(${trozo.join(',')})&limit=1000&offset=${off}`);
+      filas.forEach(it=>{const u=Number(it.unidades_reales!=null?it.unidades_reales:it.cantidad_mostrada)||0;if(u)salidas.push({fecha:fechaDe[it.remito_id],codigo:String(it.codigo),unidades:u});});
+      if(filas.length<1000)break;
+    }
+  }
+  // Un día con remito aunque ningún ítem sume (para saber que ese día ya está cargado).
+  enRango.forEach(r=>salidas.push({fecha:r.iso,codigo:'',unidades:0}));
+  return{salidas,nRemitos:enRango.length};
+}
+
+async function renderProyeccionStock(){
+  const el=document.getElementById('prs-content');if(!el)return;
+  const eid=document.getElementById('prs-esel').value;
+  const fecha=document.getElementById('prs-fecha').value;
+  let hasta=document.getElementById('prs-hasta').value;
+  const fuente=document.getElementById('prs-fuente').value;
+  const nSem=Math.max(1,Math.min(12,parseInt(document.getElementById('prs-nsem').value,10)||4));
+  const ajustePct=parseFloat(String(document.getElementById('prs-ajuste').value).replace(',','.'))||0;
+  if(!eid||!fecha){el.innerHTML='<div class="empty">Elegí empresa y fecha del stock.</div>';return;}
+  if(!hasta||hasta<=fecha){hasta=prsAddDias(fecha,7);document.getElementById('prs-hasta').value=hasta;}
+  el.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span> Leyendo stock, plan de producción y remitos...</div>';
+  try{
+    if(!st.Pr.length||!st.A.length){const[ar,pr]=await Promise.all([get('areas','order=nombre.asc'),get('productos','order=nombre.asc')]);st.A=ar||[];st.Pr=pr||[];}
+    if(!mpData.length)await loadMateriasPrimas();
+    await loadDepositos_eid(eid);
+    const[freshMix,freshCajas]=await Promise.all([get('mix_ventas',`order=area.asc,producto.asc&empresa_id=eq.${eid}`),get('cajas_producto',`empresa_id=eq.${eid}`)]);
+    if(freshMix.length)mixData=freshMix;
+    if(freshCajas.length)cajasData=freshCajas;
+    const cajasMap=calcCajasDeposito();
+    const{porPid,codigoAPid}=prsMapearArticulos(eid);
+    const hoy=hoyLocal();
+    const desde=prsAddDias(fecha,1);
+    const baseFin=prsAddDias(prsLunes(fecha),-1);
+    const baseIni=prsAddDias(prsLunes(fecha),-7*nSem);
+
+    // Productos (con alias y unidades por caja)
+    const productos=[];
+    st.Pr.filter(p=>p.empresa_id===eid&&porPid[p.id]).forEach(p=>{
+      const area=st.A.find(a=>a.id===p.area_id)?.nombre||'SA';
+      const mps=porPid[p.id];
+      const cj=cajasData.find(c=>c.empresa_id===p.empresa_id&&c.area===area&&c.producto===p.nombre);
+      let ujc=cj&&cj.unidades_por_caja?parseFloat(cj.unidades_por_caja):0;
+      if(!ujc)mps.forEach(m=>{if(!ujc)ujc=prsUjcDeNombre(m.nombre);});
+      const mA=mps.find(m=>m.alias)||mps[0];
+      productos.push({id:p.id,area,nombre:p.nombre,alias:remAliasLimpio(mA.alias||'')||mA.sigla||'',ujc,stockMaxCajas:cajasMap[`${p.empresa_id}||${area}||${p.nombre}`]||null,mps});
+    });
+
+    // Stock inicial en unidades
+    const stockU={};let fechaStock='';
+    if(fuente==='manual'){
+      const mr=await get('conteo_manual_pt',`empresa_id=eq.${eid}&fecha=lte.${fecha}&order=fecha.desc&limit=1`);
+      if(mr[0]&&mr[0].items){
+        fechaStock=String(mr[0].fecha).slice(0,10);
+        productos.forEach(p=>{const v=mr[0].items[p.area+'||'+p.nombre];if(v!=null&&p.ujc)stockU[p.id]=v*p.ujc;});
+      }
+    }else{
+      const ult=await get('mp_conteo',`fecha=lte.${fecha}&select=fecha&order=fecha.desc&limit=1`);
+      if(ult[0]){
+        fechaStock=String(ult[0].fecha).slice(0,10);
+        const conteo=await get('mp_conteo',`fecha=eq.${fechaStock}&select=mp_id,stock`);
+        const porMp=new Map();conteo.forEach(c=>porMp.set(c.mp_id,(porMp.get(c.mp_id)||0)+(c.stock||0)));
+        productos.forEach(p=>{
+          let u=null;
+          p.mps.forEach(m=>{
+            if(!porMp.has(m.id))return;
+            const v=porMp.get(m.id)||0;
+            const n=prsUjcDeNombre(m.nombre)||(m.unidad_tipo==='caja'?p.ujc:0);
+            u=(u||0)+(n?v*n:v);
+          });
+          if(u!=null)stockU[p.id]=u;
+        });
+      }
+    }
+
+    // Producción del período: plan; en días ya pasados, lo real cargado (si hay).
+    const prodU={};const semanas=new Set();
+    for(let d=desde;d<=hasta;d=prsAddDias(d,1))semanas.add(prsLunes(d));
+    for(const w of semanas){await lp(w);if(w<=hoy)await lr(w);}
+    let diasConReal=0;
+    for(let d=desde;d<=hasta;d=prsAddDias(d,1)){
+      const w=prsLunes(d),di=prsDiaSem(d);
+      const filasPlan=(st.Ed[w]||st.P[w]||[]).filter(r=>String(r.empresa_id)===String(eid));
+      let usoReal=false;
+      filasPlan.forEach(r=>{
+        const p=simEqProductoDeFila(r);if(!p||!porPid[p.id])return;
+        const plan=Number(r.days&&r.days[di])||0;
+        const real=d<hoy&&st.R[w]?(Number(realDia(st.R[w],r,di))||0):0;
+        if(real>0)usoReal=true;
+        prodU[p.id]=(prodU[p.id]||0)+(real>0?real:plan);
+      });
+      if(usoReal)diasConReal++;
+    }
+
+    const{salidas,nRemitos}=await prsCargarRemitos(baseIni,hasta);
+    const inp={productos,stockU,prodU,salidasDia:salidas,codigoAPid,desde,hasta,baseIni,baseFin,nSem,hoy,ajustePct,ov:prs.ov};
+    const r=prsArmar(inp);
+    prs.ultimo={r,inp,eid,fecha,fechaStock,fuente,hasta,nSem,ajustePct,diasConReal,nRemitos};
+    prsPintar();
+  }catch(e){el.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: ${remEsc(e.message)}</div>`;console.error(e);}
+}
+
+function prsRecalcular(){
+  if(!prs.ultimo)return;
+  prs.ultimo.inp.ov=prs.ov;
+  prs.ultimo.inp.ajustePct=parseFloat(String(document.getElementById('prs-ajuste').value).replace(',','.'))||0;
+  prs.ultimo.ajustePct=prs.ultimo.inp.ajustePct;
+  prs.ultimo.r=prsArmar(prs.ultimo.inp);
+  prsPintar();
+}
+function prsSetVenta(pid,val,ujc){
+  const modo=document.getElementById('prs-unid').value;
+  const t=String(val).trim();
+  if(t===''){delete prs.ov[pid];}
+  else{const n=parseFloat(t.replace(/\./g,'').replace(',','.'));if(isNaN(n))return;prs.ov[pid]=(modo==='cajas'&&ujc>0)?n*ujc:n;}
+  prsRecalcular();
+}
+
+const PRS_ESTADOS={falta:{t:'Falta',c:'var(--red)',p:'#A32D2D'},sobre:{t:'Sobre capacidad',c:'var(--amber)',p:'#9a6200'},bajo:{t:'Menos de 3 días',c:'var(--amber)',p:'#9a6200'},ok:{t:'OK',c:'var(--green)',p:'#0F6E56'}};
+function prsFechaTxt(iso){return new Date(iso+'T00:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'2-digit',month:'2-digit'});}
+function prsNum(x){return x==null?'s/d':x.v.toLocaleString('es-AR')+x.u;}
+function prsTotalesCajas(filas,modo){
+  // Suma en cajas solo lo que tiene unidades por caja; en unidades suma todo.
+  const s={stock:0,prod:0,venta:0,final:0};
+  filas.forEach(f=>{['stock','prod','venta','final'].forEach(k=>{const v=f[k]||0;s[k]+=modo==='cajas'?(f.ujc>0?v/f.ujc:0):v;});});
+  Object.keys(s).forEach(k=>s[k]=Math.round(s[k]*10)/10);
+  return s;
+}
+function prsAgrupar(filas){
+  const g=[],por={};
+  [...filas].sort((a,b)=>a.area.localeCompare(b.area,'es')||remOrdenAliasIndex(a.alias||a.nombre)-remOrdenAliasIndex(b.alias||b.nombre)||(a.alias||a.nombre).localeCompare(b.alias||b.nombre,'es',{numeric:true}))
+    .forEach(f=>{if(!por[f.area]){por[f.area]={area:f.area,filas:[]};g.push(por[f.area]);}por[f.area].filas.push(f);});
+  return g;
+}
+function prsTextoPeriodo(u){
+  const r=u.r;
+  const fuenteTxt=u.fuente==='manual'?'conteo manual':'Flexxus';
+  let t=`Stock ${fuenteTxt} ${u.fechaStock?'del '+u.fechaStock.split('-').reverse().join('/'):'(sin conteo hasta esa fecha)'} → proyectado al ${prsFechaTxt(u.hasta)}. `;
+  t+=`Venta estimada: promedio por día de las últimas ${u.nSem} semanas de remitos (${u.inp.baseIni.split('-').reverse().join('/')} al ${u.inp.baseFin.split('-').reverse().join('/')})`;
+  if(u.ajustePct)t+=` ${u.ajustePct>0?'+':''}${u.ajustePct}%`;
+  t+='.';
+  if(r.diasReales.length)t+=` ${r.diasReales.length} día(s) del período ya pasaron: ahí cuenta lo remitido.`;
+  if(u.diasConReal)t+=` Producción: real en ${u.diasConReal} día(s) ya cargados, plan en el resto.`;
+  return t;
+}
+function prsPintar(){
+  const u=prs.ultimo;const el=document.getElementById('prs-content');if(!u||!el)return;
+  const r=u.r,modo=document.getElementById('prs-unid').value;
+  const btn=document.getElementById('prs-btn-imp');if(btn)btn.disabled=!r.filas.length;
+  if(!r.filas.length){el.innerHTML='<div class="empty"><i class="ti ti-chart-arrows-vertical"></i> No hay stock, producción ni remitos para esta empresa en esas fechas.</div>';return;}
+  const T=prsTotalesCajas(r.filas,modo);
+  const ud=modo==='cajas'?'cajas':'unidades';
+  const caja=(lbl,val,extra,clr)=>`<div style="flex:1;min-width:140px;padding:10px 14px;border:.5px solid var(--border);border-radius:var(--radius);background:var(--bg)"><div style="font-size:11px;color:var(--text2);text-transform:uppercase">${lbl}</div><div style="font-size:20px;font-weight:700${clr?';color:'+clr:''}">${val}</div>${extra?`<div style="font-size:11px;color:var(--text3)">${extra}</div>`:''}</div>`;
+  const n=v=>v.toLocaleString('es-AR');
+  let h=`<div style="font-size:12px;color:var(--text2);margin-bottom:10px">${prsTextoPeriodo(u)}</div>`;
+  if(!u.fechaStock)h+=`<div class="alert alert-err" style="margin-bottom:10px"><i class="ti ti-alert-circle"></i> No hay conteo de stock ${u.fuente==='manual'?'manual':'de Flexxus'} hasta esa fecha: el stock inicial queda en 0.</div>`;
+  h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+    ${caja('Stock inicial',n(T.stock),ud)}${caja('+ Producción',n(T.prod),ud+' del período')}${caja('− Venta estimada',n(T.venta),ud+' del período')}
+    ${caja('= Stock final',n(T.final),'al '+prsFechaTxt(u.hasta),T.final<0?'var(--red)':'')}
+    ${caja('Atención',`${r.nFalta} / ${r.nSobre}`,'faltan / sobre capacidad'+(r.nBajo?` · ${r.nBajo} con menos de 3 días`:''),r.nFalta?'var(--red)':'')}
+  </div>`;
+  if(modo==='cajas'&&r.filas.some(f=>!(f.ujc>0)))h+=`<div style="font-size:11.5px;color:var(--text3);margin:-6px 0 10px">Los productos sin unidades por caja se muestran en unidades ("u.") y no suman en los totales en cajas.</div>`;
+  prsAgrupar(r.filas).forEach(g=>{
+    const t=prsTotalesCajas(g.filas,modo);
+    h+=`<div class="stock-card"><div style="padding:9px 12px;font-weight:700;font-size:13px;background:var(--bg2);border-bottom:.5px solid var(--border)">${remEsc(g.area)} <span style="font-weight:400;color:var(--text2);font-size:11.5px">(${g.filas.length})</span></div>
+    <div style="overflow-x:auto"><table class="stock-tbl"><thead><tr>
+      <th style="text-align:left;width:60px">Alias</th><th style="text-align:left">Producto</th>
+      <th style="text-align:right">Stock inicial</th><th style="text-align:right">+ Producción</th>
+      <th style="text-align:right">− Venta est.<div style="font-weight:400;font-size:10px">editable</div></th>
+      <th style="text-align:right">= Stock final</th><th style="text-align:right">Stock máx.</th>
+      <th style="text-align:right">Días de stock</th><th style="text-align:left">Estado</th></tr></thead><tbody>`;
+    g.filas.forEach(f=>{
+      const c=x=>prsEnUnidad(x,f.ujc,modo);
+      const ven=c(f.venta);
+      const es=PRS_ESTADOS[f.estado];
+      const maxTxt=f.maxU!=null?prsNum(c(f.maxU)):'<span style="color:var(--text3)">—</span>';
+      const cob=f.cobertura!=null?(Math.round(f.cobertura*10)/10).toLocaleString('es-AR'):'—';
+      h+=`<tr><td style="font-weight:700">${remEsc(f.alias||'')}</td><td style="font-size:12px">${remEsc(f.nombre)}</td>
+        <td style="text-align:right">${f.sinStock?'<span style="color:var(--text3)" title="Sin dato de stock para este producto">s/d</span>':prsNum(c(f.stock))}</td>
+        <td style="text-align:right">${prsNum(c(f.prod))}</td>
+        <td style="text-align:right"><input type="text" inputmode="decimal" value="${ven.v.toLocaleString('es-AR')}" onchange="prsSetVenta('${f.id}',this.value,${f.ujc||0})" title="${f.manual?'Corregida a mano (borrá el número para volver al estimado: '+prsNum(c(f.ventaAuto))+')':'Estimado. Escribí otro número para corregirlo'}" style="width:80px;text-align:right;padding:2px 5px;font-size:12px;border:.5px solid ${f.manual?'var(--amber)':'var(--border)'};border-radius:var(--radius);background:var(--bg);color:var(--text);${f.manual?'font-weight:700':''}"/>${ven.u}</td>
+        <td style="text-align:right;font-weight:700;color:${f.final<0?'var(--red)':'inherit'}">${prsNum(c(f.final))}</td>
+        <td style="text-align:right">${maxTxt}</td><td style="text-align:right">${cob}</td>
+        <td style="color:${es.c};font-weight:600;white-space:nowrap">${es.t}</td></tr>`;
+    });
+    h+=`<tr style="font-weight:700;background:var(--bg2);border-top:1.5px solid var(--border)"><td></td><td>Total</td><td style="text-align:right">${n(t.stock)}</td><td style="text-align:right">${n(t.prod)}</td><td style="text-align:right">${n(t.venta)}</td><td style="text-align:right">${n(t.final)}</td><td colspan="3"></td></tr></tbody></table></div></div>`;
+  });
+  const sp=Object.entries(r.sinProducto).filter(([c,v])=>c&&v);
+  if(sp.length){
+    const nm=c=>{const m=mpData.find(x=>String(x.codigo)===String(c));return m?(remAliasLimpio(m.alias||'')||m.nombre):''};
+    h+=`<details style="margin-top:8px;font-size:12px;color:var(--text2)"><summary>${sp.length} código(s) remitidos en las semanas base que no están vinculados a un producto de esta empresa (no entran en la estimación)</summary><div style="margin-top:6px">${sp.map(([c,v])=>`${remEsc(c)} ${remEsc(nm(c))}: ${Math.round(v).toLocaleString('es-AR')} u.`).join(' · ')}</div></details>`;
+  }
+  el.innerHTML=h;
+}
+
+function prsLineasAtencion(u,modo){
+  const c=f=>x=>prsEnUnidad(x,f.ujc,modo);
+  const nom=f=>f.alias||f.nombre;
+  const falta=u.r.filas.filter(f=>f.estado==='falta').map(f=>`${nom(f)} (${prsNum(c(f)(f.final))})`);
+  const sobre=u.r.filas.filter(f=>f.estado==='sobre').map(f=>`${nom(f)} (${prsNum(c(f)(f.final))}, máx. ${prsNum(c(f)(f.maxU))})`);
+  const bajo=u.r.filas.filter(f=>f.estado==='bajo').map(f=>`${nom(f)} (${prsNum(c(f)(f.final))})`);
+  return{falta,sobre,bajo};
+}
+function prsCopiarResumen(){
+  const u=prs.ultimo;if(!u||!u.r.filas.length)return;
+  const modo=document.getElementById('prs-unid').value,ud=modo==='cajas'?'cajas':'unidades';
+  const T=prsTotalesCajas(u.r.filas,modo),n=v=>v.toLocaleString('es-AR');
+  const a=prsLineasAtencion(u,modo);
+  let t=`Proyección de stock ${en(u.eid)} al ${prsFechaTxt(u.hasta)}\n`;
+  t+=`Stock inicial ${n(T.stock)} + producción ${n(T.prod)} − venta estimada ${n(T.venta)} = ${n(T.final)} ${ud}.\n`;
+  t+=a.falta.length?`Faltan: ${a.falta.join(', ')}.\n`:'No falta ningún producto.\n';
+  if(a.sobre.length)t+=`Sobre capacidad de cámara: ${a.sobre.join(', ')}.\n`;
+  if(a.bajo.length)t+=`Quedan con menos de 3 días de venta: ${a.bajo.join(', ')}.\n`;
+  t+=prsTextoPeriodo(u);
+  const ok=()=>{const m=document.getElementById('prs-msg');if(m){m.textContent='Resumen copiado ✓';setTimeout(()=>m.textContent='',3000);}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok).catch(()=>prompt('Copiá el resumen:',t));
+  else prompt('Copiá el resumen:',t);
+}
+function imprimirProyeccionStock(){
+  const u=prs.ultimo;if(!u||!u.r.filas.length)return;
+  const modo=document.getElementById('prs-unid').value,ud=modo==='cajas'?'cajas':'unidades';
+  const T=prsTotalesCajas(u.r.filas,modo),n=v=>v.toLocaleString('es-AR');
+  const a=prsLineasAtencion(u,modo);
+  const lista=(tit,arr,clr)=>arr.length?`<div style="margin:3px 0"><b style="color:${clr}">${tit} (${arr.length}):</b> ${arr.map(remEsc).join(' · ')}</div>`:'';
+  const bloques=prsAgrupar(u.r.filas).map(g=>{
+    const t=prsTotalesCajas(g.filas,modo);
+    return`<div class="area-block"><div class="area-tit">${remEsc(g.area)} (${g.filas.length})</div><table><thead><tr><th style="width:44px">Alias</th><th>Producto</th><th class="r">Stock inicial</th><th class="r">+ Producción</th><th class="r">− Venta est.</th><th class="r">= Stock final</th><th class="r">Stock máx.</th><th class="r">Días</th><th>Estado</th></tr></thead><tbody>
+    ${g.filas.map(f=>{const c=x=>prsEnUnidad(x,f.ujc,modo);const es=PRS_ESTADOS[f.estado];
+      return`<tr><td><b>${remEsc(f.alias||'')}</b></td><td>${remEsc(f.nombre)}</td><td class="r">${f.sinStock?'s/d':prsNum(c(f.stock))}</td><td class="r">${prsNum(c(f.prod))}</td><td class="r">${prsNum(c(f.venta))}${f.manual?' *':''}</td><td class="r" style="font-weight:700;${f.final<0?'color:#A32D2D':''}">${prsNum(c(f.final))}</td><td class="r">${f.maxU!=null?prsNum(c(f.maxU)):'—'}</td><td class="r">${f.cobertura!=null?(Math.round(f.cobertura*10)/10).toLocaleString('es-AR'):'—'}</td><td style="color:${es.p};font-weight:700">${es.t}</td></tr>`;}).join('')}
+    <tr class="tot"><td></td><td>Total</td><td class="r">${n(t.stock)}</td><td class="r">${n(t.prod)}</td><td class="r">${n(t.venta)}</td><td class="r">${n(t.final)}</td><td colspan="3"></td></tr></tbody></table></div>`;
+  }).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Proyección de stock — ${remEsc(en(u.eid))}</title><style>
+    *{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:9pt;color:#1a1a1a;padding:8mm 10mm}
+    .hdr{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid #1B3A6B}
+    .hdr-title{font-size:14pt;font-weight:700;color:#1B3A6B}.hdr-sub{font-size:9pt;color:#555;margin-top:3px}
+    .res{display:flex;gap:8px;margin:8px 0}.res div{flex:1;border:1px solid #ccc;border-radius:4px;padding:5px 8px}.res b{display:block;font-size:13pt}
+    .nota{font-size:8pt;color:#555;margin:4px 0 8px}.atn{border:1px solid #ccc;border-radius:4px;padding:6px 8px;margin-bottom:8px;font-size:9pt}
+    table{width:100%;border-collapse:collapse;font-size:8pt}th{background:#1B3A6B;color:#fff;padding:3px 5px;text-align:left;border:1px solid #1B3A6B}th.r,td.r{text-align:right}
+    td{padding:2px 5px;border:1px solid #d0d0d0}tr:nth-child(even) td{background:#f8f8f8}tr.tot td{font-weight:700;background:#eef1f6}
+    .area-tit{font-size:10.5pt;font-weight:700;color:#1B3A6B;margin:8px 0 3px;padding-bottom:2px;border-bottom:1px solid #1B3A6B}
+    @media print{@page{size:A4 landscape;margin:8mm 10mm}body{padding:0}.area-block{break-inside:avoid}}
+  </style></head><body>
+  <div class="hdr"><div><div class="hdr-title">Proyección de stock al ${prsFechaTxt(u.hasta)}</div><div class="hdr-sub">${remEsc(en(u.eid))} · en ${ud}</div></div><div style="font-size:8pt;color:#888">Impreso ${new Date().toLocaleString('es-AR')}</div></div>
+  <div class="res"><div>Stock inicial<b>${n(T.stock)}</b></div><div>+ Producción<b>${n(T.prod)}</b></div><div>− Venta estimada<b>${n(T.venta)}</b></div><div>= Stock final<b style="${T.final<0?'color:#A32D2D':''}">${n(T.final)}</b></div></div>
+  <div class="nota">${remEsc(prsTextoPeriodo(u))}${Object.keys(u.inp.ov).length?' * venta corregida a mano.':''}</div>
+  <div class="atn">${lista('Faltan',a.falta,'#A32D2D')}${lista('Sobre capacidad de cámara',a.sobre,'#9a6200')}${lista('Menos de 3 días de venta',a.bajo,'#9a6200')}${!a.falta.length&&!a.sobre.length&&!a.bajo.length?'<b style="color:#0F6E56">Ningún producto en falta ni sobre capacidad.</b>':''}</div>
+  ${bloques}
+  <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+  const blob=new Blob([html],{type:'text/html'});const url=URL.createObjectURL(blob);
+  const w=window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),15000);
+  if(!w)alert('Habilitá popups para este sitio para imprimir.');
 }
 
 // v4.408: Stock > "Stock EEUU". "le agregues stock EEUU, donde ahí voy a poner variedades... seleccionar los productos que quiero
@@ -20632,8 +21645,31 @@ function imprimirPlanillaRecortes(){
 // armaba automáticamente la versión anterior, para no tener que volver a tipear ~30 códigos a mano.
 let distPlanetaCache=[]; // [{rowId, mp}] -- fila de planilla_distribucion + su materia prima ya resuelta
 
+// v4.420: presentaciones de Flexxus. Congelado = el código "CAJA POR 48U."; refrigerado = por unidad. Atún y Carne sin sal son
+// la misma presentación en los dos: el código "CAJA POR 24U." (cajas de 24 unidades). Se busca el código equivalente por nombre.
+function distBaseNombre(n){return normTxt(String(n||'').replace(/\s+CAJA\s+POR\s+\d+\s*U\.?\s*$/i,'').replace(/\s+POR\s+UNIDAD\s*$/i,''));}
+function distEsAtunSinSal(n){return /\bATUN\b|SIN SAL/.test(normTxt(n||''));}
+function distUnidCaja(mp){const m=String((mp&&mp.nombre)||'').match(/CAJA\s+POR\s+(\d+)\s*U\.?/i);return m?parseInt(m[1],10):0;}
+// pres: 'ref' (solo cambia Atún / Sin sal) | 'cong' (todas las empanadas pasan a su código de caja)
+function distMpPresentacion(mp,pres){
+  if(!mp||!/^EMPANADA/i.test(String(mp.nombre||'').trim()))return mp;
+  const as=distEsAtunSinSal(mp.nombre);
+  if(pres!=='cong'&&!as)return mp;
+  const objetivo=as?24:48;
+  if(distUnidCaja(mp)===objetivo)return mp;
+  const base=distBaseNombre(mp.nombre);
+  const todos=(typeof mpData!=='undefined'?mpData:[]).filter(m=>distUnidCaja(m)>0&&distBaseNombre(m.nombre)===base);
+  const cand=todos.find(m=>distUnidCaja(m)===objetivo)||(as?null:todos[0]); // sin caja de 48 (ej. Lomo Cagnoli): la caja que exista
+  if(!cand)return mp;
+  return{...cand,alias:cand.alias||mp.alias||'',_legacyId:mp.id,_legacyTodo:as};
+}
+function distMapearLista(lista,pres){
+  const vistos=new Set(),out=[];
+  lista.forEach(m=>{const x=distMpPresentacion(m,pres);if(vistos.has(x.id))return;vistos.add(x.id);out.push(x);});
+  return out;
+}
 function distPlanetaOrdenados(){
-  return [...distPlanetaCache].sort((a,b)=>normTxt(a.mp.alias||a.mp.nombre).localeCompare(normTxt(b.mp.alias||b.mp.nombre),'es',{numeric:true}));
+  return distPlanetaCache.map(x=>({...x,mp:distMpPresentacion(x.mp,'ref')})).sort((a,b)=>normTxt(a.mp.alias||a.mp.nombre).localeCompare(normTxt(b.mp.alias||b.mp.nombre),'es',{numeric:true}));
 }
 
 async function cargarDistribucionPlaneta(){
@@ -20893,12 +21929,12 @@ async function envInit(){
   if(!cont)return;
   if(!env.fecha)env.fecha=envHoy();
   cont.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span></div>';
+  try{await cgCargarCfg();}catch(e){}
   try{await cargarDistribucionPlaneta();}
   catch(e){
     cont.innerHTML=`<div class="alert alert-info" style="display:block"><b>No pude leer la lista de productos</b> (tabla planilla_distribucion). Si todavía no la creaste, corré el SQL que te pasé de la planilla Distribución Planeta.<div style="margin-top:6px;font-size:12px;color:var(--text2)">${remEsc(e.message||e)}</div></div>`;
     return;
   }
-  env.items=distPlanetaOrdenados().map(x=>x.mp);
   await envCargarDia(env.fecha);
   await envCargarGuardados();
   envRender();
@@ -20923,17 +21959,29 @@ async function envCargarDia(fecha){
 // v4.379: "si le pongo la cantidad que me pide el local, el casillero en verde; si es menor, amarillo; si no entregó nada, gris oscuro".
 // Pedido en bandejas/cajas -> unidades con el mismo factor de Entrega vs pedido (24 / 36 jamón y queso criolla / 48 atún y sin sal).
 const ENV_COLOR_PEDIDO={verde:{bg:'#C0DD97',fg:'#1b2a0a'},amarillo:{bg:'#FAC775',fg:'#3b2400'},gris:{bg:'#5F6672',fg:'#ffffff'}};
+// v4.418: Envío a locales también tiene Refrigerados / Congelados (botones grandes, igual que Pedidos). Los dos usan la misma fila de
+// `envios_locales` (cantidades por producto y local), así que cambiar de vista no pierde nada.
+function envColsCong(){
+  const extra=new Set(Object.keys(env.pedidos||{}).filter(l=>!ENV_COLS.includes(l)&&Object.keys(env.pedidos[l]||{}).length));
+  Object.values(env.cant||{}).forEach(d=>Object.keys(d||{}).forEach(l=>{if(!ENV_COLS.includes(l))extra.add(l);}));
+  return[...new Set([...pedLocalesCong(),...extra])];
+}
+function envCols(){return env.sub==='cong'?envColsCong():ENV_COLS;}
+function bigToggleHtml(sub,fnRef,fnCong,nCong){
+  const st=on=>`padding:12px 28px;font-size:15px;font-weight:600;border-radius:10px;border:2px solid ${on?'var(--text)':'var(--border2)'};background:${on?'var(--text)':'var(--bg)'};color:${on?'var(--bg)':'var(--text)'};cursor:pointer;display:inline-flex;align-items:center;gap:8px`;
+  return `<div style="display:flex;gap:10px;margin:4px 0 14px;flex-wrap:wrap"><button style="${st(sub!=='cong')}" onclick="${fnRef}"><i class="ti ti-building-store"></i> Locales refrigerados</button><button style="${st(sub==='cong')}" onclick="${fnCong}"><i class="ti ti-snowflake"></i> Locales congelados${nCong?' ('+nCong+')':''}</button></div>`;
+}
 function envPedidoU(mp,local){
   const k=pedKeyAlias(mp.alias||'');
   const its=env.pedidos&&env.pedidos[local];
   if(!k||!its||!its[k]||its[k].p==null||!(its[k].p>0))return null;
   const sib=env.items.filter(m=>pedKeyAlias(m.alias||'')===k);
-  const f=(sib.map(pedFactorMp).find(x=>x!==1))||1;
+  const f=(ENV_COLS.includes(local)&&!sib.every(m=>/CAJA\s+POR/i.test(m.nombre||'')))?((sib.map(pedFactorMp).find(x=>x!==1))||1):1; // congelado y filas de caja: pedido y envío en cajas
   return{u:its[k].p*f,sib};
 }
 function envColorCelda(i,ci){
   const mp=env.items[i];if(!mp)return null;
-  const c=ENV_COLS[ci];
+  const c=envCols()[ci];
   const r=envPedidoU(mp,c);
   if(!r)return null;
   let sent=0;r.sib.forEach(m=>{const n=envNum((env.cant[String(m.id)]||{})[c]);if(n!=null)sent+=n;});
@@ -20944,11 +21992,11 @@ function envPintarCelda(i,ci){
   const el=document.getElementById(`env-in-${i}-${ci}`);if(!el)return;
   const col=envColorCelda(i,ci),cc=col&&ENV_COLOR_PEDIDO[col];
   el.style.background=cc?cc.bg:'';el.style.color=cc?cc.fg:'';
-  const r=envPedidoU(env.items[i],ENV_COLS[ci]);
-  el.title=r?`Pedido: ${envFmt(r.u)} unidades`:'';
+  const r=envPedidoU(env.items[i],envCols()[ci]);
+  el.title=r?`Pedido: ${envFmt(r.u)}`:'';
 }
 function envPintarCol(ci){env.items.forEach((m,i)=>envPintarCelda(i,ci));}
-function envPintarTodo(){ENV_COLS.forEach((c,ci)=>envPintarCol(ci));}
+function envPintarTodo(){envCols().forEach((c,ci)=>envPintarCol(ci));}
 async function envCargarGuardados(){
   env.guardados=[];
   if(!env.puedeGuardar)return;
@@ -20970,7 +22018,31 @@ function envBannerSQL(){
     <div style="margin-top:8px;font-size:12px;color:var(--text2)">Paso 1 — tabla:</div><pre style="${pre}">${remEsc(ENV_SQL_TABLA)}</pre>
     <div style="font-size:12px;color:var(--text2)">Paso 2 — sin RLS (línea sola):</div><pre style="${pre}">${remEsc(ENV_SQL_RLS)}</pre></div>`;
 }
+function envArmarItems(){
+  const cong=env.sub==='cong';
+  const items=distMapearLista(distPlanetaOrdenados().map(x=>x.mp),cong?'cong':'ref');
+  // Lo ya cargado con el código viejo (por unidad / caja de 48 de Atún y Sin sal) pasa al código nuevo, solo en las columnas que corresponden.
+  let movio=false;
+  items.forEach(m=>{
+    if(!m._legacyId||m._legacyId===m.id)return;
+    const o=env.cant[String(m._legacyId)];if(!o)return;
+    Object.keys(o).forEach(c=>{
+      if(!m._legacyTodo&&ENV_COLS.includes(c))return;
+      if(o[c]==null||o[c]==='')return;
+      const d=env.cant[String(m.id)]=env.cant[String(m.id)]||{};
+      // refrigerado cargaba Atún / Sin sal en unidades (código de caja de 48): ahora se carga en cajas de 24
+      const nv=Number(String(o[c]).replace(',','.'));
+      const val=(m._legacyTodo&&ENV_COLS.includes(c)&&isFinite(nv))?Math.round(nv/24*100)/100:o[c];
+      if(d[c]==null||d[c]==='')d[c]=val;
+      delete o[c];movio=true;
+    });
+    if(!Object.keys(o).length)delete env.cant[String(m._legacyId)];
+  });
+  if(movio&&env.puedeGuardar)setTimeout(envGuardarDebounced,0);
+  return items;
+}
 function envRender(){
+  env.items=envArmarItems();
   const cont=document.getElementById('rem-content');
   if(!cont)return;
   env.grupos=envArmarGrupos(env.items);
@@ -20979,6 +22051,7 @@ function envRender(){
   const hayActual=env.guardados.some(g=>g.fecha===env.fecha);
   let h=`<div id="env-root">
   ${env.errTabla?envBannerSQL():''}
+  ${bigToggleHtml(env.sub,"env.sub='ref';envRender()","env.sub='cong';envRender()",0)}
   <div style="display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
     <label style="font-size:13px;color:var(--text2)">Fecha del envío:</label>
     <input type="date" value="${env.fecha}" onchange="envCambiarFecha(this.value)" style="${IN}"/>
@@ -21002,16 +22075,16 @@ function envRender(){
       return`<tr>
         <td class="muted" style="font-size:11px">${remEsc(mp.codigo||'')}</td>
         <td style="font-weight:600">${remEsc(mp.alias||mp.nombre||'')}</td>
-        ${ENV_COLS.map((c,ci)=>{const n=envNum(d[c]);return`<td style="padding:3px 4px;width:96px"><input id="env-in-${i}-${ci}" class="env-in" type="number" min="0" step="any" inputmode="decimal" data-c="${ci}" value="${n==null?'':n}" oninput="envSet(${i},${ci},this.value)" onkeydown="envKey(event,this)" onfocus="this.select()" style="width:100%;padding:5px 4px;font-size:13px;text-align:center;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text)"/></td>`;}).join('')}
+        ${envCols().map((c,ci)=>{const n=envNum(d[c]);return`<td style="padding:3px 4px;width:96px"><input id="env-in-${i}-${ci}" class="env-in" type="number" min="0" step="any" inputmode="decimal" data-c="${ci}" value="${n==null?'':n}" oninput="envSet(${i},${ci},this.value)" onkeydown="envKey(event,this)" onfocus="this.select()" style="width:100%;padding:5px 4px;font-size:13px;text-align:center;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text)"/></td>`;}).join('')}
         <td id="env-tr-${i}" style="text-align:right;font-weight:700;width:80px"></td>
       </tr>`;
     }).join('');
     h+=`<div class="stock-card" style="margin-bottom:16px">
       <div style="padding:10px 14px;background:var(--bg2);border-bottom:.5px solid var(--border);border-radius:var(--radius-lg) var(--radius-lg) 0 0;font-weight:700">${g.titulo} <span style="font-weight:400;font-size:12px;color:var(--text2)">· ${g.idxs.length} artículo${g.idxs.length!==1?'s':''}</span></div>
       <div style="overflow-x:auto"><table class="stock-tbl"><thead><tr>
-        <th style="width:110px">ID</th><th style="width:180px">Alias</th>${ENV_COLS.map(c=>`<th style="text-align:center">${c}</th>`).join('')}<th style="text-align:right">Total</th>
+        <th style="width:110px">ID</th><th style="width:180px">Alias</th>${envCols().map(c=>`<th style="text-align:center">${c}</th>`).join('')}<th style="text-align:right">Total</th>
       </tr></thead><tbody>${filas}</tbody>
-      <tfoot><tr style="background:var(--bg2)"><td></td><td style="font-weight:700">Total</td>${ENV_COLS.map((c,ci)=>`<td id="env-tc-${gi}-${ci}" style="text-align:center;font-weight:700"></td>`).join('')}<td id="env-tg-${gi}" style="text-align:right;font-weight:700"></td></tr></tfoot></table></div>
+      <tfoot><tr style="background:var(--bg2)"><td></td><td style="font-weight:700">Total</td>${envCols().map((c,ci)=>`<td id="env-tc-${gi}-${ci}" style="text-align:center;font-weight:700"></td>`).join('')}<td id="env-tg-${gi}" style="text-align:right;font-weight:700"></td></tr></tfoot></table></div>
     </div>`;
   });
   h+=`<div style="margin-bottom:1rem"><label style="font-size:13px;color:var(--text2)">Notas (salen impresas al pie):</label>
@@ -21022,15 +22095,15 @@ function envRender(){
 }
 function envActualizarTotales(){
   env.grupos.forEach((g,gi)=>{
-    const t=envTotales(env.items,g.idxs,env.cant,ENV_COLS);
+    const t=envTotales(env.items,g.idxs,env.cant,envCols());
     g.idxs.forEach(i=>{const el=document.getElementById('env-tr-'+i);if(el)el.textContent=envFmt(t.fila[String(env.items[i].id)]);});
-    ENV_COLS.forEach((c,ci)=>{const el=document.getElementById(`env-tc-${gi}-${ci}`);if(el)el.textContent=envFmt(t.col[c]);});
+    envCols().forEach((c,ci)=>{const el=document.getElementById(`env-tc-${gi}-${ci}`);if(el)el.textContent=envFmt(t.col[c]);});
     const eg=document.getElementById('env-tg-'+gi);if(eg)eg.textContent=envFmt(t.total);
   });
 }
 function envSet(i,ci,val){
   const mp=env.items[i];if(!mp)return;
-  const k=String(mp.id),c=ENV_COLS[ci];
+  const k=String(mp.id),c=envCols()[ci];
   const n=envNum(val);
   if(n==null){
     if(env.cant[k]){delete env.cant[k][c];if(!Object.keys(env.cant[k]).length)delete env.cant[k];}
@@ -21075,34 +22148,36 @@ async function envCambiarFecha(v){
   envRender();
 }
 function envLimpiar(){
-  if(!confirm('¿Borrar todo lo cargado en el envío del '+envFechaFmt(env.fecha)+'?'))return;
-  env.cant={};env.notas='';
+  const cong=env.sub==='cong';
+  if(!confirm('¿Borrar lo cargado en el envío a locales '+(cong?'congelados':'refrigerados')+' del '+envFechaFmt(env.fecha)+'?'))return;
+  const cols=envCols();
+  Object.keys(env.cant).forEach(k=>{cols.forEach(c=>{if(env.cant[k])delete env.cant[k][c];});if(env.cant[k]&&!Object.keys(env.cant[k]).length)delete env.cant[k];});
+  if(!cong)env.notas='';
   envRender();
   envGuardarDebounced();
 }
 // Después de agregar/quitar productos en el modal de Distribución Planeta, refresca esta pantalla.
 function envRefrescarLista(){
   if(typeof remVista==='undefined'||remVista!=='envios'||!document.getElementById('env-root'))return;
-  env.items=distPlanetaOrdenados().map(x=>x.mp);
   envRender();
 }
 function envHtmlImpresion(){
   const grupos=envArmarGrupos(env.items);
   const fechaTxt=envFechaFmt(env.fecha);
   const hojas=grupos.map((g,gi)=>{
-    const t=envTotales(env.items,g.idxs,env.cant,ENV_COLS);
+    const t=envTotales(env.items,g.idxs,env.cant,envCols());
     const filas=g.idxs.map(i=>{
       const mp=env.items[i];const d=env.cant[String(mp.id)]||{};
-      return`<tr><td class="c-id">${remEsc(mp.codigo||'')}</td><td class="c-alias">${remEsc(mp.alias||mp.nombre||'')}</td>${ENV_COLS.map(c=>`<td class="c-suc">${envFmt(envNum(d[c]))}</td>`).join('')}<td class="c-tot">${envFmt(t.fila[String(mp.id)])}</td></tr>`;
+      return`<tr><td class="c-id">${remEsc(mp.codigo||'')}</td><td class="c-alias">${remEsc(mp.alias||mp.nombre||'')}</td>${envCols().map(c=>`<td class="c-suc">${envFmt(envNum(d[c]))}</td>`).join('')}<td class="c-tot">${envFmt(t.fila[String(mp.id)])}</td></tr>`;
     }).join('');
     const ultima=gi===grupos.length-1;
     return`<div class="hoja${ultima?'':' hoja-brk'}">
-      <h1>Envío a locales — ${remEsc(g.titulo)}</h1>
+      <h1>Envío a locales${env.sub==='cong'?' congelados':''} — ${remEsc(g.titulo)}</h1>
       <div class="sub">Fecha de envío ${fechaTxt} · ${g.idxs.length} artículo${g.idxs.length!==1?'s':''}</div>
       <table>
-        <thead><tr><th class="th-id">ID</th><th class="th-alias">Alias</th>${ENV_COLS.map(c=>`<th class="th-suc">${c}</th>`).join('')}<th class="th-tot">TOTAL</th></tr></thead>
+        <thead><tr><th class="th-id">ID</th><th class="th-alias">Alias</th>${envCols().map(c=>`<th class="th-suc">${c}</th>`).join('')}<th class="th-tot">TOTAL</th></tr></thead>
         <tbody>${filas}</tbody>
-        <tfoot><tr><td></td><td class="c-alias">TOTAL</td>${ENV_COLS.map(c=>`<td class="c-suc">${envFmt(t.col[c])}</td>`).join('')}<td class="c-tot">${envFmt(t.total)}</td></tr></tfoot>
+        <tfoot><tr><td></td><td class="c-alias">TOTAL</td>${envCols().map(c=>`<td class="c-suc">${envFmt(t.col[c])}</td>`).join('')}<td class="c-tot">${envFmt(t.total)}</td></tr></tfoot>
       </table>
       ${ultima&&(env.notas||'').trim()?`<div class="notas"><b>Notas:</b> ${remEsc(env.notas.trim()).replace(/\n/g,'<br>')}</div>`:''}
     </div>`;
@@ -21204,7 +22279,7 @@ function pedSiguienteColor(c){
 // Local a partir del nombre del archivo (ej. "DONADO_23-11-2026.xlsm" -> DONADO).
 function pedLocalDeArchivo(nombre,cols){
   const base=normTxt(String(nombre||'').replace(/\.[^.]+$/,'')).replace(/[^A-Z0-9]/g,'');
-  const hit=cols.find(c=>{const k=normTxt(c).replace(/[^A-Z0-9]/g,'');return k&&base.includes(k);});
+  const hit=cols.find(c=>{const k=normTxt(c).replace(/[^A-Z0-9]/g,'');if(k&&base.includes(k))return true;const k2=normTxt(c).replace(/^(CORONEL|CNEL|CRL|VILLA|DEPOSITO)\s+/,'').replace(/[^A-Z0-9]/g,'');return k2.length>=5&&k2!==k&&base.includes(k2);});
   if(hit)return hit;
   if(/^UNI/.test(base)||base.includes('UNIVERS')){const u=cols.find(c=>normTxt(c)==='UNI');if(u)return u;}
   if(base.includes('VMITRE')||base.includes('VILLAMITRE')){const v=cols.find(c=>/MITRE/.test(normTxt(c)));if(v)return v;}
@@ -21290,7 +22365,7 @@ function pedArmarItems(){
   });
   const conocidas=new Set(keys);
   const extras={};
-  Object.values(ped.filas).forEach(f=>Object.entries(f.items||{}).forEach(([k,v])=>{if(!conocidas.has(k)&&!extras[k]&&!pedEsEtiqueta(v.a||k))extras[k]=v.a||k;}));
+  Object.entries(ped.filas).forEach(([loc,f])=>{if(!ENV_COLS.includes(loc))return;Object.entries(f.items||{}).forEach(([k,v])=>{if(!conocidas.has(k)&&!extras[k]&&!pedEsEtiqueta(v.a||k))extras[k]=v.a||k;});});
   Object.keys(extras).sort((a,b)=>a.localeCompare(b,'es',{numeric:true})).forEach(k=>{
     items.push({id:'x:'+k,alias:extras[k],nombre:extras[k],codigo:'',_extra:true});keys.push(k);
   });
@@ -21310,10 +22385,52 @@ async function pedInit(modo){
     cont.innerHTML=`<div class="alert alert-info" style="display:block"><b>No pude leer la lista de productos</b> (tabla planilla_distribucion).<div style="margin-top:6px;font-size:12px">${remEsc(String((e&&e.message)||e).slice(0,300))}</div></div>`;
     return;
   }
+  try{await cgCargarCfg();}catch(e){}
   await pedCargarFechas();
   if(ped.fechas.length&&!ped.fechas.includes(ped.fecha)&&!ped.tocoFecha)ped.fecha=ped.fechas[0];
   await pedCargarDia(ped.fecha);
   pedRefresh();
+}
+// v4.413: los 6 locales de congelado también suben su planilla de pedido acá (se guardan en pedidos_locales; no entran a la grilla de refrigerado).
+function pedLocalesCong(){return(cg.cfg.locales||[]).filter(l=>!ENV_COLS.includes(l));}
+// Locales de congelado con pedido cargado en la fecha: cualquier local guardado que no sea uno de los 5 refrigerados (así no se pierde ninguno, aunque el nombre no esté en la lista).
+function pedLocalesConCarga(){
+  const orden=pedLocalesCong();
+  const con=Object.keys(ped.filas).filter(l=>!ENV_COLS.includes(l)&&ped.filas[l]&&Object.keys(ped.filas[l].items||{}).length);
+  return con.sort((a,b)=>{const ia=orden.indexOf(a),ib=orden.indexOf(b);return(ia<0?1e6:ia)-(ib<0?1e6:ib)||a.localeCompare(b,'es');});
+}
+function pedSubTabsHtml(){
+  return bigToggleHtml(ped.sub,"ped.sub='ref';pedRender()","ped.sub='cong';pedRender()",pedLocalesConCarga().length);
+}
+function pedHtmlCong(){
+  const ls=pedLocalesConCarga();
+  if(!ls.length)return `<div class="empty"><i class="ti ti-snowflake"></i> Todavía no hay pedidos de congelado para el ${envFechaFmt(ped.fecha)}. Subí la planilla de cada local con el botón de arriba (el nombre del archivo tiene que empezar con el local, ej. ZELARRAYAN_17-12-2026.xlsx, o elegí el local al confirmar).</div>`;
+  const keys=new Map();
+  ls.forEach(l=>Object.entries(ped.filas[l].items).forEach(([k,v])=>{if(!pedEsEtiqueta(v.a||k)&&!keys.has(k))keys.set(k,v.a||k);}));
+  const filas=[...keys.entries()].sort((a,b)=>a[1].localeCompare(b[1],'es',{numeric:true})).map(([k,al])=>{
+    let t=0;const tds=ls.map(l=>{const it=ped.filas[l].items[k];const q=it&&it.p!=null?Number(it.p):null;if(q)t+=q;return`<td style="text-align:center">${q?pedFmt(q):''}</td>`;}).join('');
+    return`<tr><td>${remEsc(al)}</td>${tds}<td style="text-align:right;font-weight:700">${pedFmt(Math.round(t*1000)/1000)}</td></tr>`;}).join('');
+  const tot=ls.map(l=>{let t=0;Object.values(ped.filas[l].items).forEach(it=>{if(it&&it.p!=null&&!pedEsEtiqueta(it.a||''))t+=Number(it.p)||0;});return`<td style="text-align:center">${pedFmt(Math.round(t*1000)/1000)}</td>`;}).join('');
+  return`<div class="stock-card" style="margin:0 0 16px"><div style="padding:10px 14px;background:var(--bg2);border-bottom:.5px solid var(--border);font-weight:600"><i class="ti ti-snowflake"></i> Pedidos de congelado (cajas) · ${envFechaFmt(ped.fecha)} · ${ls.map(remEsc).join(', ')}</div><div style="overflow-x:auto"><table class="stock-tbl"><thead><tr><th>Producto</th>${ls.map(l=>`<th style="text-align:center">${remEsc(l)} <button class="btn btn-xs" title="Borrar el pedido de ${remEsc(l)} de esta fecha" data-l="${remEsc(l).replace(/\"/g,'&quot;')}" onclick="pedBorrarLocal(this.dataset.l)" style="margin-left:4px"><i class="ti ti-trash"></i></button></th>`).join('')}<th style="text-align:right">TOTAL</th></tr></thead><tbody>${filas}</tbody><tfoot><tr style="font-weight:700"><td>TOTAL</td>${tot}<td></td></tr></tfoot></table></div></div>`;
+}
+// v4.417: borrar el pedido de un local en la fecha elegida (ej. un local cargado con el nombre mal).
+async function pedBorrarLocal(local){
+  if(!confirm(`¿Borrar el pedido de ${local} del ${envFechaFmt(ped.fecha)}?\n\nSe elimina de la base y no se puede deshacer.`))return;
+  try{
+    const r=await fetch(`${SB}/rest/v1/pedidos_locales?id=eq.${encodeURIComponent(ped.fecha+'|'+local)}`,{method:'DELETE',headers:H});
+    if(!r.ok)throw new Error(await r.text());
+    delete ped.filas[local];
+    await pedCargarFechas();await pedCargarDia(ped.fecha);pedRefresh();pedMsg('Pedido de '+local+' borrado ✓');
+  }catch(e){alert('No pude borrar: '+String((e&&e.message)||e).slice(0,300));}
+}
+function pedElegirLocalPend(idx,sel){
+  let v=sel.value;
+  if(v==='__otro__'){
+    v=String(prompt('Nombre del local de congelado:')||'').trim().toUpperCase();
+    if(!v){sel.value=ped.pend[idx].local||'';return;}
+    ped.pend[idx].local=v;pedModalConfirmar();return;
+  }
+  ped.pend[idx].local=v;
 }
 function pedCont(){return document.getElementById(ped.modo==='dif'?'rem-content':'ped-locales-content');}
 function pedRefresh(){if(ped.modo==='dif')pedRenderDif();else pedRender();}
@@ -21353,13 +22470,13 @@ function pedBannerSQL(){
 // unidades: bandeja de empanada = 24 u., bandeja de jamón y queso criolla (J) = 36 u. (JH, hojaldre, va por 24), atún y sin sal por caja de 48 u. El resto (cajas de
 // burritos, pizzetas, zen, salsas, hojaldre 13) se compara tal cual, sin multiplicar.
 // Artículos que se piden por caja de 48 u. (códigos confirmados): 60100105 carne sin sal, 60100521 atún.
-const PED_CODIGOS_CAJA48=['60100105','60100521'];
+const PED_CODIGOS_CAJA={'60100105':48,'60100521':48,'60100107':24,'60100534':24};
 function pedFactorMp(mp){
   if(!mp||mp._extra)return 1;
-  if(PED_CODIGOS_CAJA48.includes(String(mp.codigo||'')))return 48;
+  if(PED_CODIGOS_CAJA[String(mp.codigo||'')])return PED_CODIGOS_CAJA[String(mp.codigo||'')];
   const n=normTxt(mp.nombre||'');
   if(!/^EMPANADA/.test(n))return 1;
-  if(/\bATUN\b|SIN SAL/.test(n))return 48;
+  if(/\bATUN\b|SIN SAL/.test(n)){const mc=n.match(/CAJA POR (\d+)U/);return mc?parseInt(mc[1],10):24;}
   if(/CAJA POR/.test(n)||mp.unidad_tipo==='caja')return 1;
   if(/^EMPANADA DE JAMON Y QUESO\b/.test(n)&&/CRIOLLA/.test(n))return 36; // JH (hojaldre 15) va por 24
   return 24;
@@ -21436,12 +22553,14 @@ function pedRender(){
     ${ped.fechas.length?`<select onchange="if(this.value)pedCambiarFecha(this.value)" style="${IN}" title="Pedidos guardados"><option value="">Pedidos guardados…</option>${opts}</select>`:''}
     <span id="ped-msg" style="font-size:12px;color:var(--text3)"></span>
     <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
-      <label class="btn btn-primary btn-sm" style="cursor:pointer"><i class="ti ti-upload"></i> Subir pedidos (podés elegir los 5 juntos)<input type="file" accept=".xlsm,.xlsx,.xls" multiple style="display:none" onchange="pedSubirArchivos(this)"/></label>
+      <label class="btn btn-primary btn-sm" style="cursor:pointer"><i class="ti ti-upload"></i> Subir pedidos (podés elegir varios juntos)<input type="file" accept=".xlsm,.xlsx,.xls" multiple style="display:none" onchange="pedSubirArchivos(this)"/></label>
       <button class="btn btn-sm" onclick="pedImprimir()"><i class="ti ti-printer"></i> Imprimir (A4 vertical)</button>
     </div>
   </div>
   <div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Subí las planillas de pedido de los locales, todas juntas (elegí varios archivos o arrastralos acá; el nombre del archivo tiene que empezar con el local, ej. DONADO_23-11-2026.xlsm). Cada casillero muestra lo que PIDIÓ el local (empanadas en bandejas, 0,5 = una docena; burritos, pizzetas, zen, salsas, atún y sin sal en cajas). <b>Doble click</b> en un casillero cambia el color: verde (enviado), amarillo (menos), rojo (no se envió). La comparación con lo entregado está en <b>Remitos › Entrega vs pedido</b>.</div>
-  <div style="font-size:12px;color:var(--text2);margin-bottom:10px">${hayLocales.length?'Con pedido cargado: <b>'+hayLocales.map(remEsc).join(', ')+'</b>':'Todavía no hay pedidos cargados para esta fecha.'}${ENV_COLS.filter(c=>!hayLocales.includes(c)).length&&hayLocales.length?' · Faltan: '+ENV_COLS.filter(c=>!hayLocales.includes(c)).map(remEsc).join(', '):''}</div>`;
+  ${pedSubTabsHtml()}
+  <div style="font-size:12px;color:var(--text2);margin-bottom:10px;${ped.sub==='cong'?'display:none':''}">${hayLocales.length?'Con pedido cargado: <b>'+hayLocales.map(remEsc).join(', ')+'</b>':'Todavía no hay pedidos cargados para esta fecha.'}${ENV_COLS.filter(c=>!hayLocales.includes(c)).length&&hayLocales.length?' · Faltan: '+ENV_COLS.filter(c=>!hayLocales.includes(c)).map(remEsc).join(', '):''}</div>`;
+  if(ped.sub==='cong'){cont.innerHTML=h+pedHtmlCong()+'</div>';return;}
   if(!ped.items.length){
     h+=`<div class="empty"><i class="ti ti-list"></i> La lista de productos está vacía (se arma en "Envío a locales" > Editar productos).</div></div>`;
     cont.innerHTML=h;return;
@@ -21600,7 +22719,7 @@ async function pedLeerArchivo(file){
   const ws=wb.Sheets[nombreHoja];
   if(!ws)throw new Error('El archivo no tiene hojas.');
   const r=pedLeerHoja(a=>ws[a],150);
-  return{nombre:file.name,local:pedLocalDeArchivo(file.name,ENV_COLS),fecha:pedFechaDeArchivo(file.name)||r.fecha||ped.fecha,fechaCelda:r.fecha,items:r.items,n:r.nTotal};
+  return{nombre:file.name,local:pedLocalDeArchivo(file.name,ENV_COLS.concat(pedLocalesCong())),fecha:pedFechaDeArchivo(file.name)||r.fecha||ped.fecha,fechaCelda:r.fecha,items:r.items,n:r.nTotal};
 }
 // v4.382: también se pueden arrastrar los archivos (uno o varios) sobre la pantalla de Pedidos de locales.
 function pedSoltarArchivos(ev){
@@ -21634,7 +22753,7 @@ function pedModalConfirmar(){
   const filas=ped.pend.map((p,idx)=>`<div style="border:.5px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px">
     <div style="font-size:12px;color:var(--text2);margin-bottom:6px">${remEsc(p.nombre)} · ${p.err?`<span style="color:var(--red)">${remEsc(p.err)}</span>`:`${p.n} producto${p.n!==1?'s':''} con pedido`}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <select onchange="ped.pend[${idx}].local=this.value" style="${IN}"><option value="">Elegí el local…</option>${ENV_COLS.map(c=>`<option value="${remEsc(c)}"${c===p.local?' selected':''}>${remEsc(c)}</option>`).join('')}</select>
+      <select onchange="pedElegirLocalPend(${idx},this)" style="${IN}"><option value="">Elegí el local…</option><optgroup label="Refrigerado">${ENV_COLS.map(c=>`<option value="${remEsc(c)}"${c===p.local?' selected':''}>${remEsc(c)}</option>`).join('')}</optgroup><optgroup label="Congelado">${[...new Set([...pedLocalesCong(),...(p.local&&!ENV_COLS.includes(p.local)?[p.local]:[])])].map(c=>`<option value="${remEsc(c)}"${c===p.local?' selected':''}>${remEsc(c)}</option>`).join('')}<option value="__otro__">Otro local de congelado…</option></optgroup></select>
       <input type="date" value="${p.fecha||''}" onchange="ped.pend[${idx}].fecha=this.value" style="${IN}"/>
       ${p.fechaCelda&&p.fechaCelda!==p.fecha?`<span style="font-size:11px;color:var(--amber)">el archivo dice ${envFechaFmt(p.fechaCelda)}</span>`:''}
     </div></div>`).join('');
@@ -21668,6 +22787,7 @@ async function pedConfirmarCarga(){
   }catch(e){alert('No pude guardar: '+String((e&&e.message)||e).slice(0,300));return;}
   if(ov)ov.remove();
   const ult=lista[lista.length-1].fecha;
+  ped.sub=lista.every(p=>!ENV_COLS.includes(p.local))?'cong':'ref';
   ped.fecha=ult;ped.tocoFecha=true;
   await pedCargarFechas();
   await pedCargarDia(ped.fecha);
@@ -21969,10 +23089,10 @@ const ACC_AREAS=[['prod','Producción'],['cmp','Comparación'],['inf','Informes'
 const accNombreArea=k=>{const a=ACC_AREAS.find(x=>x[0]===k);return a?a[1]:(k==='*'?'todo':k);};
 // Sub-pestañas de cada área que se pueden dar o quitar por usuario: [clave, nombre, id del botón]
 const ACC_PARTES={
-  prod:[['plan','Planificación','prodtab-plan'],['rell','Rellenos','prodtab-rell'],['real','Prod. Real','prodtab-real']],
+  prod:[['plan','Planificación','prodtab-plan'],['rell','Rellenos','prodtab-rell'],['real','Prod. Real','prodtab-real'],['cong','Carga de congelado','prodtab-cong']],
   cmp:[['semanal','Semanal','ctab-semanal'],['mensual','Producción mensual','ctab-mensual']],
   inf:[['desv','Desvíos','inftab-desv'],['dash','Dashboard','inftab-dash'],['rend','Rendimiento','inftab-rend'],['diario','Producción del Día','inftab-diario'],['rango','Producción por Rango','inftab-rango'],['pdad','Productividad','inftab-pdad'],['tiempos','Producción con tiempos','inftab-tiempos'],['sim','Simulación','inftab-sim'],['vsp','Real vs Promedio','inftab-vsp'],['sal','Salidas','inftab-sal']],
-  stock:[['conteomanual','Conteo de stock manual','stab-conteomanual'],['flexxus','Conteo stock Flexxus','stab-flexxus'],['hist','Historial','stab-hist'],['config','Configuración stock','stab-config'],['objetivo','Objetivo de stock','stab-objetivo'],['eeuu','Stock EEUU','stab-eeuu']],
+  stock:[['conteomanual','Conteo de stock manual','stab-conteomanual'],['flexxus','Conteo stock Flexxus','stab-flexxus'],['hist','Historial','stab-hist'],['config','Configuración stock','stab-config'],['objetivo','Objetivo de stock','stab-objetivo'],['eeuu','Stock EEUU','stab-eeuu'],['congstock','Stock teórico congelado','stab-congstock'],['proy','Proyección semanal','stab-proy']],
   rec:[['recetas','Recetas','rtab-recetas'],['consumo','Consumo MP','rtab-consumo'],['consumostock','MP en Stock de Proceso','rtab-consumostock'],['buscarmp','Búsqueda de PT según MP','rtab-buscarmp']],
   rrhh:[['horarios','Horarios','rrhhtab-horarios'],['vacaciones','Vacaciones','rrhhtab-vacaciones'],['indumentaria','Indumentaria','rrhhtab-indumentaria'],['configuracion','Configuración RRHH','rrhhtab-configuracion'],['entrenamiento','Entrenamiento','rrhhtab-entrenamiento'],['controlhoras','Control de horas','rrhhtab-controlhoras']],
   ped:[['recibidos','Recibidos','ptab-recibidos'],['consolidado','Consolidado','ptab-consolidado'],['locales','Pedidos de locales','ptab-locales'],['sucursales','Sucursales','ptab-sucursales']],
@@ -24526,15 +25646,9 @@ async function remCorreoArmarAdjuntos(guardados){
   const p=guardados[0].remito;
   const cli=remCorreoNombreArchivo(p.cliente);
   const fec=remCorreoNombreArchivo((p.fecha||'').replace(/\//g,'-'));
-  const adj=[];
-  if(guardados.length>1){
-    adj.push({filename:`Resumen_${cli}_${fec}.pdf`,content:await remHtmlAPdfBase64(remImprimirCombinado(guardados,{soloHtml:true}))});
-  }
-  for(const g of guardados){
-    const nc=g.doc&&g.doc.esNC;
-    adj.push({filename:`${nc?'NotaCredito':'Remito'}_${remCorreoNombreArchivo(g.remito.numero||'sin-numero')}.pdf`,content:await remHtmlAPdfBase64(remImprimir(g.remito,g.items,{soloHtml:true}))});
-  }
-  return adj;
+  // v4.412: "cuando le mandás el mail solo le manden el resumen de SOPE, no lo de Flexxus". Se adjunta UN solo PDF: el resumen
+  // (mismo formato que el combinado, también con un único documento). Ya no se adjuntan los remitos individuales.
+  return[{filename:`Resumen_${cli}_${fec}.pdf`,content:await remHtmlAPdfBase64(remImprimirCombinado(guardados,{soloHtml:true}))}];
 }
 function remCorreoCuerpoHtml(guardados,adj){
   const p=guardados[0].remito;
@@ -24542,7 +25656,7 @@ function remCorreoCuerpoHtml(guardados,adj){
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">
     <p>Remitos de <b>${remEsc(p.cliente||'-')}</b> del <b>${remEsc(p.fecha||'-')}</b>.</p>
     <p>Documentos cerrados:</p><ul>${lista}</ul>
-    <p>Adjuntos (${adj.length}): ${adj.map(a=>remEsc(a.filename)).join(', ')}</p>
+    <p>Adjunto: ${adj.map(a=>remEsc(a.filename)).join(', ')}</p>
     <p style="color:#777;font-size:12px">Enviado automáticamente desde SOPE — Sistema Online Planeta Empanada.</p></div>`;
 }
 async function remCorreoInvocar(payload){
@@ -24676,7 +25790,7 @@ function remCorreoCfgRender(){
     </div>`;
   }).join('');
   cont.innerHTML=`${banner}
-  <div class="alert alert-info" style="margin-bottom:14px"><i class="ti ti-info-circle"></i> Cuando guardás e imprimís los remitos de un cliente que coincida con una regla activa, se manda un correo con PDF adjuntos: el resumen combinado (si cerraste varios documentos juntos) y cada remito cerrado. También podés reenviar desde el Historial.</div>
+  <div class="alert alert-info" style="margin-bottom:14px"><i class="ti ti-info-circle"></i> Cuando guardás e imprimís los remitos de un cliente que coincida con una regla activa, se manda un correo con un solo PDF adjunto: el resumen de SOPE (con todos los documentos cerrados juntos). También podés reenviar desde el Historial.</div>
   ${form}
   <div style="font-weight:600;font-size:13px;margin-bottom:8px">Reglas (${remCorreoCfg.reglas.length})</div>
   ${lista||'<div style="font-size:12px;color:var(--text2);margin-bottom:16px">Todavía no hay ninguna regla.</div>'}
