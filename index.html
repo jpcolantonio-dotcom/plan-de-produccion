@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.422</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.434</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -304,9 +304,9 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <div class="main"><div class="app-card">
 <div class="tabs">
   <button class="tab active" onclick="T('prod')"><i class="ti ti-calendar-week"></i>Producción</button>
-  <button class="tab" onclick="T('cmp')"><i class="ti ti-chart-bar"></i>Comparación</button>
   <button class="tab" onclick="T('inf')"><i class="ti ti-report"></i>Informes</button>
   <button class="tab" onclick="T('stock')"><i class="ti ti-building-warehouse"></i>Stock</button>
+  <button class="tab" onclick="T('pry')"><i class="ti ti-chart-arrows-vertical"></i>Proyección</button>
   <button class="tab" onclick="T('rec')"><i class="ti ti-notebook"></i>Recetas</button>
   <button class="tab" onclick="T('rrhh')"><i class="ti ti-users-group"></i>RRHH</button>
   <button class="tab" onclick="T('ped')"><i class="ti ti-shopping-cart"></i>Pedidos</button>
@@ -397,36 +397,30 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
   </div>
 </div>
 
-<!-- COMPARACION -->
-<div id="tab-cmp" class="section">
-  <div style="display:flex;gap:0;border-bottom:.5px solid var(--border);margin-bottom:1.25rem">
-    <button class="proy-tab active" id="ctab-semanal" onclick="showCmpTab('semanal')"><i class="ti ti-calendar-week"></i> Semanal</button>
-    <button class="proy-tab" id="ctab-mensual" onclick="showCmpTab('mensual')"><i class="ti ti-calendar-month"></i> Produccion mensual</button>
-  </div>
-  <!-- Sub-tab Semanal -->
-  <div id="csub-semanal">
-    <div class="real-sel">
-      <label>Semana:</label><select id="cwsel" onchange="loadCmp()"></select>
-      <label>Empresa:</label><select id="cesel" onchange="renderCmp()"><option value="all">Todas</option></select>
-      <button class="btn btn-sm" onclick="generarInformePDF()" style="margin-left:auto"><i class="ti ti-file-type-pdf"></i> Informe PDF</button>
-      <button class="btn btn-sm" style="opacity:.5;cursor:not-allowed" title="Próximamente"><i class="ti ti-world"></i> Informe Web</button>
+<!-- PROYECCIÓN (v4.425): productos finales por empresa y área, con stock a una fecha y demanda estimada por área (según Mix ventas). -->
+<div id="tab-pry" class="section">
+  <div class="toolbar">
+    <div>
+      <div style="font-size:16px;font-weight:600">Proyección</div>
+      <div style="font-size:13px;color:var(--text2)">Productos finales por área, en docenas (burritos y pizzetas en unidades): stock a la fecha elegida, demanda estimada (Mix ventas) y producción plan</div>
     </div>
-    <div id="ccon"></div>
   </div>
-  <!-- Sub-tab Mensual -->
-  <div id="csub-mensual" style="display:none">
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
-      <label style="font-size:13px;color:var(--text2)">Empresa:</label>
-      <select id="cmen-esel" style="padding:7px 12px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)"><option value="all">Todas</option></select>
-      <label style="font-size:13px;color:var(--text2)">Mes:</label>
-      <input type="month" id="cmen-mes" style="padding:7px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)"/>
-      <label style="font-size:13px;color:var(--text2)">o Día:</label>
-      <input type="date" id="cmen-dia" style="padding:7px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)" placeholder="Filtrar por día"/>
-      <button class="btn btn-primary" onclick="renderCmpMensual()"><i class="ti ti-search"></i> Buscar</button>
-      <button class="btn" onclick="document.getElementById('cmen-dia').value='';renderCmpMensual()" title="Limpiar filtro día"><i class="ti ti-x"></i></button>
-    </div>
-    <div id="cmen-content"><div class="empty"><i class="ti ti-calendar-month"></i> Seleccioná un mes para ver la producción.</div></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
+    <label style="font-size:13px;color:var(--text2)">Empresa:</label>
+    <select id="pry-esel" onchange="pryCambio()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="all">Todas las empresas</option></select>
+    <label style="font-size:13px;color:var(--text2)">Stock al:</label>
+    <input type="date" id="pry-fecha" onchange="pryCambio()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+    <button class="btn btn-sm" onclick="document.getElementById('pry-fecha').value=hoyLocal();pryCambio()">Hoy</button>
+    <select id="pry-fuente" onchange="pryCambio()" title="De dónde sale el stock" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="deposito">Carga por depósito</option><option value="flexxus">Stock Flexxus</option><option value="manual">Stock manual</option></select>
+    <input type="text" id="pry-filtro" placeholder="🔍 Buscar por alias, nombre o código..." oninput="pryRender()" style="min-width:230px;padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+    <button class="btn btn-sm" onclick="pryCambio()"><i class="ti ti-refresh"></i> Actualizar</button>
+    <button class="btn btn-sm" onclick="pryResetTodo()" title="Borra lo escrito a mano en esta fecha y vuelve a los valores calculados"><i class="ti ti-arrow-back-up"></i> Restablecer todo</button>
+    <button class="btn btn-sm btn-primary" onclick="pryExportar()" title="Elegís qué áreas y si querés Excel o PDF"><i class="ti ti-file-export"></i> Excel / PDF</button>
+    <span id="pry-info" style="font-size:12px;color:var(--text3)"></span>
+    <span id="pry-save" style="font-size:12px;color:var(--text3)"></span>
   </div>
+  <div id="pry-banner"></div>
+  <div id="pry-content"><div class="empty"><span class="spinner spinner-dark"></span></div></div>
 </div>
 
 <!-- RECETAS -->
@@ -543,7 +537,41 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <button class="proy-tab" id="inftab-sim" onclick="showInfSubTab('sim')"><i class="ti ti-flask"></i> Simulación</button>
     <button class="proy-tab" id="inftab-vsp" onclick="showInfSubTab('vsp')"><i class="ti ti-traffic-lights"></i> Real vs Promedio</button>
     <button class="proy-tab" id="inftab-sal" onclick="showInfSubTab('sal')"><i class="ti ti-truck-delivery"></i> Salidas</button>
+    <button class="proy-tab" id="inftab-cmp" onclick="showInfSubTab('cmp')"><i class="ti ti-chart-bar"></i> Comparación</button>
   </div>
+
+  <!-- SUB-TAB COMPARACIÓN (v4.424: antes era una pestaña principal) -->
+<div id="tab-cmp" style="display:none">
+  <div style="display:flex;gap:0;border-bottom:.5px solid var(--border);margin-bottom:1.25rem">
+    <button class="proy-tab active" id="ctab-semanal" onclick="showCmpTab('semanal')"><i class="ti ti-calendar-week"></i> Semanal</button>
+    <button class="proy-tab" id="ctab-mensual" onclick="showCmpTab('mensual')"><i class="ti ti-calendar-month"></i> Produccion mensual</button>
+  </div>
+  <!-- Sub-tab Semanal -->
+  <div id="csub-semanal">
+    <div class="real-sel">
+      <label>Semana:</label><select id="cwsel" onchange="loadCmp()"></select>
+      <label>Empresa:</label><select id="cesel" onchange="renderCmp()"><option value="all">Todas</option></select>
+      <button class="btn btn-sm" onclick="generarInformePDF()" style="margin-left:auto"><i class="ti ti-file-type-pdf"></i> Informe PDF</button>
+      <button class="btn btn-sm" style="opacity:.5;cursor:not-allowed" title="Próximamente"><i class="ti ti-world"></i> Informe Web</button>
+    </div>
+    <div id="ccon"></div>
+  </div>
+  <!-- Sub-tab Mensual -->
+  <div id="csub-mensual" style="display:none">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
+      <label style="font-size:13px;color:var(--text2)">Empresa:</label>
+      <select id="cmen-esel" style="padding:7px 12px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)"><option value="all">Todas</option></select>
+      <label style="font-size:13px;color:var(--text2)">Mes:</label>
+      <input type="month" id="cmen-mes" style="padding:7px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)"/>
+      <label style="font-size:13px;color:var(--text2)">o Día:</label>
+      <input type="date" id="cmen-dia" style="padding:7px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius)" placeholder="Filtrar por día"/>
+      <button class="btn btn-primary" onclick="renderCmpMensual()"><i class="ti ti-search"></i> Buscar</button>
+      <button class="btn" onclick="document.getElementById('cmen-dia').value='';renderCmpMensual()" title="Limpiar filtro día"><i class="ti ti-x"></i></button>
+    </div>
+    <div id="cmen-content"><div class="empty"><i class="ti ti-calendar-month"></i> Seleccioná un mes para ver la producción.</div></div>
+  </div>
+</div>
+
 
   <!-- SUB-TAB DESVIOS -->
   <div id="tab-desv">
@@ -1013,17 +1041,20 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     </div>
     <select id="stock-hist-esel" onchange="renderHistStock();renderSeguridad()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="all">Todas las empresas</option></select>
   </div>
-  <!-- SUB-TABS -->
+  <!-- SUB-TABS (v4.424: Conteo manual + Carga por depósito + Conteo Flexxus = "Carga de stock") -->
   <div class="proy-subtabs">
-    <button class="proy-tab active" id="stab-conteomanual" onclick="showStockSubTab('conteomanual')"><i class="ti ti-clipboard-check"></i> Conteo de stock manual</button>
-    <button class="proy-tab" id="stab-cargadep" onclick="showStockSubTab('cargadep')"><i class="ti ti-building-warehouse"></i> Carga por depósito</button>
-    <button class="proy-tab" id="stab-flexxus" onclick="showStockSubTab('flexxus')"><i class="ti ti-file-spreadsheet"></i> Conteo stock Flexxus</button>
-    <button class="proy-tab" id="stab-hist" onclick="showStockSubTab('hist')"><i class="ti ti-history"></i> Historial</button>
+    <button class="proy-tab active" id="stab-cargastock" onclick="showStockSubTab(stockCargaUlt)"><i class="ti ti-clipboard-check"></i> Carga de stock</button>
     <button class="proy-tab" id="stab-config" onclick="showStockSubTab('config')"><i class="ti ti-settings"></i> Configuración stock</button>
     <button class="proy-tab" id="stab-objetivo" onclick="showStockSubTab('objetivo')"><i class="ti ti-target-arrow"></i> Objetivo de stock</button>
     <button class="proy-tab" id="stab-eeuu" onclick="showStockSubTab('eeuu')"><i class="ti ti-flag"></i> Stock EEUU</button>
     <button class="proy-tab" id="stab-congstock" onclick="showStockSubTab('congstock')"><i class="ti ti-snowflake"></i> Stock teórico congelado</button>
     <button class="proy-tab" id="stab-proy" onclick="showStockSubTab('proy')"><i class="ti ti-chart-arrows-vertical"></i> Proyección semanal</button>
+  </div>
+  <!-- Dentro de "Carga de stock": las tres formas de cargar -->
+  <div id="stock-carga-bar" style="display:flex;gap:10px;margin:2px 0 14px;flex-wrap:wrap">
+    <button class="proy-tab active" id="stab-conteomanual" onclick="showStockSubTab('conteomanual')" style="border:1.5px solid var(--border2);border-radius:10px;padding:9px 18px;font-weight:600"><i class="ti ti-clipboard-check"></i> Conteo de stock manual</button>
+    <button class="proy-tab" id="stab-cargadep" onclick="showStockSubTab('cargadep')" style="border:1.5px solid var(--border2);border-radius:10px;padding:9px 18px;font-weight:600"><i class="ti ti-building-warehouse"></i> Carga por depósito</button>
+    <button class="proy-tab" id="stab-flexxus" onclick="showStockSubTab('flexxus')" style="border:1.5px solid var(--border2);border-radius:10px;padding:9px 18px;font-weight:600"><i class="ti ti-file-spreadsheet"></i> Conteo stock Flexxus</button>
   </div>
   <!-- CONTEO DE STOCK MANUAL: el flujo de siempre (completar a mano por depósito) + la hoja de
        impresión por depósito, agrupados juntos porque son las dos caras de la misma tarea manual. -->
@@ -1116,15 +1147,6 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <div id="flexxus-stock-content"></div>
   </div>
   <!-- HISTORIAL -->
-  <div id="stock-sub-hist" style="display:none">
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
-      <label style="font-size:13px;color:var(--text2)">Fecha:</label>
-      <input type="date" id="stock-hist-fecha" onchange="renderHistStock()" oninput="renderHistStock()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
-      <button class="btn btn-sm" onclick="renderHistStock()"><i class="ti ti-refresh"></i> Buscar</button>
-    </div>
-    <div id="stock-hist-content"></div>
-  </div>
-
   <!-- CONFIGURACIÓN STOCK: todo lo que se configura una vez y no se toca todos los días -->
   <div id="stock-sub-config" style="display:none">
     <div class="proy-subtabs" style="margin-bottom:1rem">
@@ -2123,6 +2145,7 @@ function showProdSubTab(t){
   if(t==='cong')initCgCarga();
 }
 function T(t){
+  if(t==='cmp'){T('inf');showInfSubTab('cmp');return;} // v4.424: Comparación pasó a Informes
   if(!accGuardia(t))return; // v4.384: pestañas con clave
   document.querySelectorAll('.tab').forEach(el=>{
     const m=el.getAttribute('onclick')||'';
@@ -2131,10 +2154,10 @@ function T(t){
   document.querySelectorAll('.section').forEach(el=>el.classList.remove('active'));
   document.getElementById('tab-'+t).classList.add('active');
   if(t==='prod')showProdSubTab(prodActiveSubTab);
-  if(t==='cmp'){pS('cwsel');loadCmp()}
   if(t==='inf')showInfSubTab(infActiveSubTab);
   if(t==='stock')initStock();
   if(t==='proy')initProy();
+  if(t==='pry')pryInit();
   if(t==='rrhh')initRrhh();
   if(t==='rec'){if(!st.Pr.length||!Object.keys(st.Rec).length){init().then(()=>rRec());}else{rRec();}}
   if(t==='con'){pSC();renderCon()}
@@ -2152,7 +2175,7 @@ function T(t){
 let infActiveSubTab='desv';
 function showInfSubTab(t){
   infActiveSubTab=t;
-  ['desv','dash','rend','diario','rango','pdad','tiempos','sim','vsp','sal'].forEach(x=>{
+  ['desv','dash','rend','diario','rango','pdad','tiempos','sim','vsp','sal','cmp'].forEach(x=>{
     document.getElementById('tab-'+x).style.display=x===t?'':'none';
     document.getElementById('inftab-'+x).classList.toggle('active',x===t);
   });
@@ -2165,6 +2188,7 @@ function showInfSubTab(t){
   if(t==='sim')initInformeSimulacion();
   if(t==='vsp')initVsp();
   if(t==='sal')initInformeSalidas();
+  if(t==='cmp'){pS('cwsel');loadCmp();}
   if(t==='pdad')initInformeProductividad();
 }
 
@@ -12842,11 +12866,19 @@ async function importarExcelFlexxusStock(input){
 // de v4.231, separado del manual), "Historial" y "Consumo MP según stock" sin cambios, y
 // "Configuración stock" (Stock seguridad + Mix ventas + Depositos + Cantidad de producto por caja,
 // cosas que se configuran una vez y no todos los días).
+// v4.424: "Carga de stock" junta Conteo manual, Carga por depósito y Conteo Flexxus; se recuerda cuál se usó por última vez.
+const STOCK_CARGA_GRUPO=['conteomanual','cargadep','flexxus'];
+let stockCargaUlt='conteomanual';
 function showStockSubTab(t){
-  ['conteomanual','cargadep','flexxus','hist','config','objetivo','eeuu','congstock','proy'].forEach(id=>{
+  if(t==='cargastock')t=stockCargaUlt;
+  const enGrupo=STOCK_CARGA_GRUPO.includes(t);
+  if(enGrupo)stockCargaUlt=t;
+  ['conteomanual','cargadep','flexxus','config','objetivo','eeuu','congstock','proy'].forEach(id=>{
     document.getElementById('stock-sub-'+id).style.display=id===t?'block':'none';
     document.getElementById('stab-'+id).classList.toggle('active',id===t);
   });
+  document.getElementById('stab-cargastock').classList.toggle('active',enGrupo);
+  document.getElementById('stock-carga-bar').style.display=enGrupo?'flex':'none';
   if(t==='conteomanual')showConteoManualTab('cargar');
   if(t==='cargadep')renderCargaDeposito();
   if(t==='flexxus'){
@@ -12861,6 +12893,579 @@ function showStockSubTab(t){
   if(t==='proy')initProyeccionStock();
 }
 
+
+
+// ── PROYECCIÓN (v4.424/425) ────────────────────────────────────────────────────────────────
+// Pestaña "Proyección". Una tarjeta por área (como Informes > Salidas) con los productos FINALES de la empresa (sin el área de
+// Rellenos, sin duplicados del Maestro). Columnas: Stock (a la fecha elegida: último conteo de Flexxus o conteo manual hasta esa
+// fecha, en cajas) y Demanda. Arriba de cada área se escribe las cajas que se estima vender de esa área y la demanda de cada variedad
+// sale de repartirlas con el % de Mix ventas (Stock > Configuración stock > Mix ventas).
+let pry={det:{},stock:{},fechaStock:{},demanda:{},cargado:false,mixOk:false,seq:0};
+pry.demanda={};
+// Stock escrito a mano (en UNIDADES), por empresa|fecha|producto. Si no hay, se usa el calculado de la carga por depósito.
+pry.manual={};
+// Producción plan por producto (en docenas / unidades según el área), por empresa|producto.
+pry.prod={};
+function pryGuardarProd(){pryPlanMarcar();}
+function pryGuardarManual(){pryPlanMarcar();}
+function pryGuardarDemanda(){pryPlanMarcar();}
+// ── Plan guardado POR FECHA (v4.434): demanda de cada área, producción plan y stock escrito a mano, de la fecha elegida ("este día
+// estimé tanta producción"). Se guarda en Supabase (tabla proyeccion_plan, 1 fila por fecha+empresa) y, como respaldo, en el navegador.
+const PRY_SQL_TABLA=`create table if not exists proyeccion_plan (
+  id text primary key,
+  fecha date not null,
+  empresa_id text not null,
+  demanda jsonb not null default '{}'::jsonb,
+  produccion jsonb not null default '{}'::jsonb,
+  stock_manual jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);`;
+const PRY_SQL_RLS='alter table proyeccion_plan disable row level security;';
+pry.plan={fecha:'',eids:[],puede:true,err:'',timer:null,dirty:false};
+function pryPlanLS(){try{return JSON.parse(localStorage.getItem('sope_pry_plan_v2')||'{}')||{};}catch(e){return {};}}
+function pryPlanMsg(t,err){const el=document.getElementById('pry-save');if(!el)return;el.textContent=t||'';el.style.color=err?'var(--red)':'var(--text3)';}
+function pryPlanSnap(eid,fecha){
+  const d={},p={},m={};
+  Object.keys(pry.demanda).forEach(k=>{const i=k.indexOf('|');if(k.slice(0,i)===eid)d[k.slice(i+1)]=pry.demanda[k];});
+  Object.keys(pry.prod).forEach(k=>{const i=k.indexOf('|');if(k.slice(0,i)===eid)p[k.slice(i+1)]=pry.prod[k];});
+  const pre=eid+'|'+fecha+'|';
+  Object.keys(pry.manual).forEach(k=>{if(k.indexOf(pre)===0)m[k.slice(pre.length)]=pry.manual[k];});
+  return{demanda:d,produccion:p,stock_manual:m};
+}
+function pryPlanAplicar(eid,fecha,snap){
+  [pry.demanda,pry.prod].forEach(o=>Object.keys(o).forEach(k=>{if(k.split('|')[0]===eid)delete o[k];}));
+  const pre=eid+'|'+fecha+'|';
+  Object.keys(pry.manual).forEach(k=>{if(k.indexOf(pre)===0)delete pry.manual[k];});
+  if(!snap)return;
+  Object.entries(snap.demanda||{}).forEach(([a,v])=>{pry.demanda[eid+'|'+a]=v;});
+  Object.entries(snap.produccion||{}).forEach(([a,v])=>{pry.prod[eid+'|'+a]=v;});
+  Object.entries(snap.stock_manual||{}).forEach(([a,v])=>{pry.manual[pre+a]=v;});
+}
+function pryPlanMarcar(){
+  if(!pry.plan.fecha)return;
+  pry.plan.dirty=true;clearTimeout(pry.plan.timer);pryPlanMsg('Guardando…');
+  pry.plan.timer=setTimeout(pryPlanGuardarYa,800);
+}
+async function pryPlanGuardarYa(){
+  clearTimeout(pry.plan.timer);pry.plan.timer=null;
+  if(!pry.plan.dirty||!pry.plan.fecha)return;
+  pry.plan.dirty=false;
+  const fecha=pry.plan.fecha,ls=pryPlanLS();
+  const rows=pry.plan.eids.map(eid=>{const sn=pryPlanSnap(eid,fecha);ls[fecha+'|'+eid]=sn;return{id:fecha+'|'+eid,fecha,empresa_id:eid,demanda:sn.demanda,produccion:sn.produccion,stock_manual:sn.stock_manual,updated_at:new Date().toISOString()};});
+  try{localStorage.setItem('sope_pry_plan_v2',JSON.stringify(ls));}catch(e){}
+  if(!pry.plan.puede){pryPlanMsg('Guardado solo en este navegador (falta crear la tabla)');return;}
+  try{
+    const res=await fetch(`${SB}/rest/v1/proyeccion_plan?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+    if(!res.ok)throw new Error(await res.text());
+    pryPlanMsg('Guardado ✓ ('+fecha.split('-').reverse().join('/')+')');
+  }catch(e){pry.plan.dirty=true;pryPlanMsg('Error guardando: '+String((e&&e.message)||e).slice(0,120),true);}
+}
+// Trae el plan guardado de esa fecha (Supabase; si no se puede, el respaldo del navegador).
+async function pryPlanCargar(eids,fecha){
+  await pryPlanGuardarYa();
+  pry.plan.fecha=fecha;pry.plan.eids=eids;pry.plan.err='';pry.plan.puede=true;pry.plan.dirty=false;
+  const ls=pryPlanLS();
+  let migrar=null;
+  if(!localStorage.getItem('sope_pry_plan_migrado')){
+    try{migrar={d:JSON.parse(localStorage.getItem('sope_pry_demanda')||'{}')||{},p:JSON.parse(localStorage.getItem('sope_pry_prod')||'{}')||{},m:JSON.parse(localStorage.getItem('sope_pry_stock_manual')||'{}')||{}};}catch(e){migrar=null;}
+  }
+  let subir=false;
+  for(const eid of eids){
+    let snap=null,fila=false;
+    try{
+      const rows=await get('proyeccion_plan','id=eq.'+encodeURIComponent(fecha+'|'+eid));
+      if(rows[0]){fila=true;snap={demanda:rows[0].demanda||{},produccion:rows[0].produccion||{},stock_manual:rows[0].stock_manual||{}};}
+    }catch(e){pry.plan.puede=false;pry.plan.err=String((e&&e.message)||e);}
+    if(!snap&&ls[fecha+'|'+eid]){snap=ls[fecha+'|'+eid];if(pry.plan.puede)subir=true;}
+    if(!snap&&migrar){
+      // lo que se había escrito antes de que el plan se guardara por fecha, pasa a la primera fecha que se abre
+      const d={},p={},m={};
+      Object.keys(migrar.d).forEach(k=>{if(k.split('|')[0]===eid)d[k.slice(eid.length+1)]=migrar.d[k];});
+      Object.keys(migrar.p).forEach(k=>{if(k.split('|')[0]===eid)p[k.slice(eid.length+1)]=migrar.p[k];});
+      const pre=eid+'|'+fecha+'|';Object.keys(migrar.m).forEach(k=>{if(k.indexOf(pre)===0)m[k.slice(pre.length)]=migrar.m[k];});
+      if(Object.keys(d).length||Object.keys(p).length||Object.keys(m).length){snap={demanda:d,produccion:p,stock_manual:m};subir=true;}
+    }
+    pryPlanAplicar(eid,fecha,snap);
+  }
+  if(migrar){try{localStorage.setItem('sope_pry_plan_migrado','1');}catch(e){}}
+  const ban=document.getElementById('pry-banner');
+  if(ban){
+    const falta=/PGRST205|42P01|Could not find the table|does not exist|schema cache|42501|row-level/i.test(pry.plan.err);
+    const pre='background:var(--bg2);padding:10px;border-radius:6px;overflow:auto;font-size:12px;margin:4px 0';
+    ban.innerHTML=!pry.plan.err?'':falta?`<div class="alert alert-info" style="display:block;margin-bottom:12px"><b>Falta crear la tabla en Supabase para guardar la demanda y la producción por fecha.</b> Mientras tanto se guardan solo en este navegador. Corré este SQL en el SQL Editor (en dos pasos) y después tocá Actualizar.
+      <div style="margin-top:8px;font-size:12px;color:var(--text2)">Paso 1 — tabla:</div><pre style="${pre}">${remEsc(PRY_SQL_TABLA)}</pre>
+      <div style="font-size:12px;color:var(--text2)">Paso 2 — sin RLS (línea sola):</div><pre style="${pre}">${remEsc(PRY_SQL_RLS)}</pre></div>`:`<div class="alert alert-info" style="display:block;margin-bottom:12px">No pude leer el plan guardado (se usa lo del navegador): ${remEsc(pry.plan.err.slice(0,200))}</div>`;
+  }
+  if(subir){pry.plan.dirty=true;pryPlanGuardarYa();}
+}
+function pryFechaSel(){return (document.getElementById('pry-fecha')||{}).value||hoyLocal();}
+function pryKeyMan(eid,pid){return eid+'|'+(pry.plan.fecha||pryFechaSel())+'|'+pid;}
+function pryNumIn(n,dec){if(n==null||!isFinite(n))return '';const f=Math.pow(10,dec);return String(Math.round(n*f)/f).replace('.',',');}
+function pryParseIn(v,esU){
+  let t=String(v==null?'':v).trim();if(t==='')return null;
+  if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');
+  else if(esU&&/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
+  const n=parseFloat(t);return isFinite(n)?n:null;
+}
+async function pryInit(){
+  const cont=document.getElementById('pry-content');
+  try{
+    if(!st.E.length||!st.Pr.length||!st.A.length){
+      const[em,ar,pr]=await Promise.all([get('empresas','order=nombre.asc'),get('areas','order=nombre.asc'),get('productos','order=nombre.asc')]);
+      st.E=em||[];st.A=ar||[];st.Pr=pr||[];
+    }
+    if(!mpData.length){try{await loadMateriasPrimas();}catch(e){}}
+    if(!pry.mixOk){try{mixData=await get('mix_ventas','order=area.asc,producto.asc');}catch(e){mixData=mixData||[];}pry.mixOk=true;}
+  }catch(e){
+    if(cont)cont.innerHTML='<div class="alert alert-info" style="display:block">No pude leer los productos: '+remEsc(String((e&&e.message)||e).slice(0,200))+'</div>';
+    return;
+  }
+  const se=document.getElementById('pry-esel');
+  if(se&&se.options.length<=1){st.E.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.nombre;se.appendChild(o);});}
+  const f=document.getElementById('pry-fecha');if(f&&!f.value)f.value=hoyLocal();
+  await pryCambio();
+}
+// Cambió empresa / fecha / fuente: vuelve a leer el stock (y el Mix) y redibuja.
+async function pryCambio(){
+  const seq=++pry.seq;
+  const info=document.getElementById('pry-info');
+  const cont=document.getElementById('pry-content');
+  const fecha=(document.getElementById('pry-fecha')||{}).value||hoyLocal();
+  const fuente=(document.getElementById('pry-fuente')||{}).value||'deposito';
+  const eSel=(document.getElementById('pry-esel')||{}).value||'all';
+  if(info)info.textContent='Leyendo stock…';
+  let errTabla='';
+  try{
+    try{const fm=await get('mix_ventas','order=area.asc,producto.asc');if(fm&&fm.length)mixData=fm;}catch(e){}
+    const empresas=st.E.filter(e=>eSel==='all'||String(e.id)===String(eSel));
+    await pryPlanCargar(empresas.map(e=>String(e.id)),fecha);
+    if(seq!==pry.seq)return;
+    for(const e of empresas){
+      const r=await pryStockEmpresa(String(e.id),fecha,fuente);if(r.err)errTabla=r.err;
+      if(seq!==pry.seq)return;
+      pry.stock[String(e.id)]=r.stock;pry.det[String(e.id)]=r.det;pry.fechaStock[String(e.id)]=r.fechaStock;
+    }
+    pry.cargado=true;
+    pryRender();
+    if(info){
+      const fs=empresas.map(e=>pry.fechaStock[String(e.id)]).filter(Boolean);
+      const uniq=[...new Set(fs)];
+      const nomF=fuente==='manual'?'del conteo manual':fuente==='flexxus'?'del conteo de Flexxus':'de la carga por depósito';
+      info.textContent=errTabla?('No pude leer la carga por depósito: '+errTabla.slice(0,120)):uniq.length?('Calculado '+nomF+' del '+uniq.map(x=>x.split('-').reverse().join('/')).join(' / ')+(uniq.some(x=>x!==fecha)?' (no hay carga de la fecha elegida: se usa la última anterior)':'')+'. Podés escribir el stock a mano; la demanda, la producción y lo escrito a mano se guardan por fecha.'):'No hay carga hasta esa fecha: escribí el stock a mano si querés.';
+    }
+  }catch(e){
+    if(seq!==pry.seq)return;
+    if(info)info.textContent='';
+    if(cont)cont.innerHTML='<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: '+remEsc(String((e&&e.message)||e).slice(0,200))+'</div>';
+    console.error(e);
+  }
+}
+// Stock en UNIDADES por producto de una empresa a una fecha (mismo criterio que Stock > Proyección semanal).
+async function pryStockEmpresa(eid,fecha,fuente,exacto){
+  const out={},det={},ujcM={};let fechaStock='',err='';
+  const fc=await get('cajas_producto',`empresa_id=eq.${eid}`);if(fc&&fc.length)cajasData=fc;
+  const{porPid}=prsMapearArticulos(eid);
+  const prods=[];
+  st.Pr.filter(p=>String(p.empresa_id)===eid&&porPid[p.id]).forEach(p=>{
+    const area=st.A.find(a=>a.id===p.area_id)?.nombre||'SA';
+    const mps=porPid[p.id];
+    const cj=cajasData.find(c=>c.empresa_id===p.empresa_id&&c.area===area&&c.producto===p.nombre);
+    let ujc=cj&&cj.unidades_por_caja?parseFloat(cj.unidades_por_caja):0;
+    if(!ujc)mps.forEach(m=>{if(!ujc)ujc=prsUjcDeNombre(m.nombre);});
+    prods.push({id:p.id,area,nombre:p.nombre,ujc,mps});ujcM[p.id]=ujc;
+  });
+  if(fuente==='manual'){
+    const mr=await get('conteo_manual_pt',`empresa_id=eq.${eid}&fecha=lte.${fecha}&order=fecha.desc&limit=1`);
+    if(mr[0]&&mr[0].items){
+      fechaStock=String(mr[0].fecha).slice(0,10);
+      prods.forEach(p=>{const v=mr[0].items[p.area+'||'+p.nombre];if(v!=null&&p.ujc>0){out[p.id]=(Number(v)||0)*p.ujc;det[p.id]=[{c:Number(v)||0,f:p.ujc}];}});
+    }
+  }else{
+    let porMp=null;
+    try{
+      if(fuente==='deposito'){
+        const ult=await get('conteo_deposito',(exacto?`fecha=eq.${fecha}`:`fecha=lte.${fecha}`)+`&select=fecha&order=fecha.desc&limit=1`);
+        if(ult[0]){
+          fechaStock=String(ult[0].fecha).slice(0,10);
+          let rows=[];
+          for(let off=0,i=0;i<20;i++,off+=1000){const pg=await get('conteo_deposito',`fecha=eq.${fechaStock}&select=mp_id,cantidad&order=id.asc&limit=1000&offset=${off}`);rows=rows.concat(pg);if(pg.length<1000)break;}
+          porMp=new Map();rows.forEach(c=>{if(c.cantidad==null)return;const k=String(c.mp_id);porMp.set(k,(porMp.get(k)||0)+(Number(c.cantidad)||0));});
+        }
+      }else{
+        const ult=await get('mp_conteo',`fecha=lte.${fecha}&select=fecha&order=fecha.desc&limit=1`);
+        if(ult[0]){
+          fechaStock=String(ult[0].fecha).slice(0,10);
+          const conteo=await get('mp_conteo',`fecha=eq.${fechaStock}&select=mp_id,stock`);
+          porMp=new Map();conteo.forEach(c=>{const k=String(c.mp_id);porMp.set(k,(porMp.get(k)||0)+(c.stock||0));});
+        }
+      }
+    }catch(e){err=String((e&&e.message)||e);}
+    if(porMp){
+      prods.forEach(p=>{
+        let u=null;const dd=[];
+        p.mps.forEach(m=>{
+          if(!porMp.has(String(m.id)))return;
+          const v=porMp.get(String(m.id))||0;
+          const n=prsUjcDeNombre(m.nombre)||(m.unidad_tipo==='caja'?p.ujc:0);
+          u=(u||0)+(n?v*n:v);
+          if(v)dd.push({c:v,f:n>1?n:1});
+        });
+        if(u!=null){out[p.id]=u;det[p.id]=dd;}
+      });
+    }
+  }
+  return{stock:out,det,ujc:ujcM,fechaStock,err};
+}
+// Productos finales (sin Rellenos, sin repetidos del Maestro: si hay dos filas del mismo producto se queda la que tiene artículo de Flexxus).
+function pryProductosFinales(){
+  const areaPorId=new Map(st.A.map(a=>[String(a.id),a]));
+  const conArt=new Set();
+  st.E.forEach(e=>{try{const m=prsMapearArticulos(String(e.id));Object.keys(m.porPid).forEach(k=>conArt.add(String(k)));}catch(x){}});
+  const porKey=new Map();
+  st.Pr.forEach(p=>{
+    if(!p.area_id)return;
+    const a=areaPorId.get(String(p.area_id));if(!a)return;
+    if(normTxt(a.nombre)==='RELLENOS')return;
+    const k=cgKeyProd(p);
+    const prev=porKey.get(k);
+    if(prev&&(conArt.has(String(prev.id))||!conArt.has(String(p.id))))return;
+    porKey.set(k,p);
+  });
+  return[...porKey.values()].map(p=>{
+    const a=areaPorId.get(String(p.area_id));
+    return{id:String(p.id),empresa_id:String(p.empresa_id),area_id:String(a.id),area:a.nombre,nombre:p.nombre||'',alias:simProdAlias(p),codigo:simProdCodigo(p)};
+  });
+}
+function pryPctMix(p){
+  const m=mixData.find(x=>String(x.empresa_id)===p.empresa_id&&x.area===p.area&&x.producto===p.nombre);
+  return m?(Number(m.porcentaje)||0):0;
+}
+// Unidad de trabajo del área: docenas para casi todo (así 24 y 48 de caja se hablan igual); burritos y pizzetas van por unidad.
+function pryUnidadArea(nombreArea,prods){
+  const re=/BURRITO|PIZZETA/;
+  if(re.test(normTxt(nombreArea)))return 'u';
+  return prods.length&&prods.every(p=>re.test(normTxt(p.nombre)))?'u':'doc';
+}
+// Cobertura: qué % de la demanda ya está cubierto con el stock. Verde si llega al 100%, ámbar desde 50%, rojo por debajo.
+// De dónde sale el stock: "40 cajas × 48 + 34 unidades" (agrupa por tipo de presentación).
+function pryDetalleStock(det){
+  if(!det||!det.length)return '';
+  const g=new Map();det.forEach(x=>g.set(x.f,(g.get(x.f)||0)+x.c));
+  const partes=[...g.entries()].sort((a,b)=>b[0]-a[0]).filter(([f,c])=>c).map(([f,c])=>f>1?`${pryFmt(c,1)} ${Math.abs(c)===1?'caja':'cajas'} × ${f}`:`${pryFmt(c,0)} ${Math.abs(c)===1?'unidad':'unidades'}`);
+  return partes.join(' + ');
+}
+function pryCob(stock,dem){
+  if(dem==null||!(dem>0))return{txt:'—',color:'var(--text3)'};
+  if(stock==null)return{txt:'s/d',color:'var(--text3)'};
+  const p=stock/dem*100;
+  return{txt:Math.round(p).toLocaleString('es-AR')+'%',color:p>=100?'#1a8a4a':p>=50?'#b7791f':'#c0392b'};
+}
+function pryFmt(n,dec){
+  if(n==null||!isFinite(n))return '—';
+  return Number(n).toLocaleString('es-AR',{maximumFractionDigits:dec==null?1:dec});
+}
+function pryDemandaArea(eid,areaId){const v=pry.demanda[eid+'|'+areaId];return v==null||v===''?null:(parseFloat(String(v).replace(',','.'))||0);}
+function pryOrdenAlias(p){return remOrdenAliasIndex(remAliasLimpio(p.alias===p.nombre?'':p.alias));}
+function pryRender(){
+  const cont=document.getElementById('pry-content');if(!cont)return;
+  const eSel=(document.getElementById('pry-esel')||{}).value||'all';
+  const fecha=(document.getElementById('pry-fecha')||{}).value||hoyLocal();
+  const q=normTxt((document.getElementById('pry-filtro')||{}).value||'');
+  const todos=pryProductosFinales();
+  const empresas=st.E.filter(e=>eSel==='all'||String(e.id)===String(eSel));
+  const fTxt=fecha.split('-').reverse().slice(0,2).join('/');
+  let h='';
+  empresas.forEach(e=>{
+    const eid=String(e.id);
+    const prodsE=todos.filter(p=>p.empresa_id===eid);
+    if(!prodsE.length)return;
+    const stock=pry.stock[eid]||{};const detE=pry.det[eid]||{};
+    const areas=[...new Set(prodsE.map(p=>p.area_id))].map(id=>st.A.find(a=>String(a.id)===id)).filter(Boolean)
+      .sort((a,b)=>a.nombre.localeCompare(b.nombre,'es',{numeric:true}));
+    if(eSel==='all'||empresas.length>1)h+=`<div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin:6px 0 8px">${remEsc(e.nombre)}</div>`;
+    areas.forEach(a=>{
+      const aid=String(a.id);
+      const ps=prodsE.filter(p=>p.area_id===aid&&(!q||normTxt(p.nombre+' '+p.alias+' '+p.codigo).includes(q)))
+        .sort((x,y)=>(pryOrdenAlias(x)-pryOrdenAlias(y))||String(x.alias||x.nombre).localeCompare(String(y.alias||y.nombre),'es',{numeric:true}));
+      if(!ps.length)return;
+      const todosArea=prodsE.filter(p=>p.area_id===aid);
+      const sumMix=todosArea.reduce((acc,p)=>acc+pryPctMix(p),0);
+      const un=pryUnidadArea(a.nombre,todosArea);
+      const kU=un==='u'?1:12,dec=un==='u'?0:1,unTxt=un==='u'?'unidades':'docenas';
+      const dem=pryDemandaArea(eid,aid);
+      let aviso='';
+      if(!(sumMix>0))aviso='Esta área no tiene Mix ventas cargado: no se puede repartir la demanda.';
+      else if(Math.abs(sumMix-100)>0.5)aviso=`El Mix ventas de esta área suma ${pryFmt(sumMix,1)}% (tendría que dar 100%).`;
+      const filas=ps.map(p=>{
+        const pct=pryPctMix(p);
+        const d=dem!=null&&sumMix>0?dem*pct/100:null;
+        const calcU=stock[p.id]==null?null:stock[p.id];
+        const ov=pry.manual[pryKeyMan(eid,p.id)];
+        const efU=ov!=null?ov:calcU;
+        const sk=efU==null?null:efU/kU;
+        const cb=pryCob(sk,d);
+        const dtCalc=pryDetalleStock(detE[p.id]);
+        const dt=ov!=null?('cargado a mano'+(dtCalc?' (calculado: '+dtCalc+')':calcU==null?' (sin cálculo)':'')):dtCalc;
+        return `<tr data-pid="${p.id}" data-calc="${calcU==null?'':calcU}" data-det="${remEsc(dtCalc)}"><td style="font-weight:600;white-space:nowrap">${remEsc(p.alias&&p.alias!==p.nombre?p.alias:p.nombre)}${p.alias&&p.alias!==p.nombre?` <span style="font-weight:400;font-size:11px;color:var(--text3)">${remEsc(p.nombre)}</span>`:''}<div class="pry-dl" style="font-weight:400;font-size:11px;color:var(--text3);margin-top:1px;${dt?'':'display:none'}">Stock: ${remEsc(dt)}</div></td>
+          <td style="text-align:right;padding-left:28px;white-space:nowrap"><input type="text" inputmode="decimal" class="pry-si" id="pry-s-${eid}-${p.id}" value="${pryNumIn(sk,dec)}" placeholder="s/d" oninput="pryStockEdit('${eid}','${aid}','${p.id}',this.value)" onchange="pryStockFin('${eid}','${aid}','${p.id}')" title="Stock (${unTxt}). Podés escribirlo a mano." style="width:84px;padding:4px 6px;font-size:13px;text-align:right;border:1.5px solid ${ov!=null?'#b7791f':'var(--border2)'};border-radius:var(--radius);background:var(--bg);color:var(--text)"/><button class="btn btn-sm pry-rs" title="Volver al stock calculado de la carga por depósito" onclick="pryStockReset('${eid}','${aid}','${p.id}')" style="padding:3px 6px;margin-left:4px;opacity:${ov!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td>
+          <td style="text-align:right;padding-left:28px" id="pry-d-${eid}-${p.id}" data-pct="${pct}">${d==null?'—':pryFmt(d,dec)}</td>
+          <td style="text-align:right;padding-left:28px"><input type="text" inputmode="decimal" id="pry-p-${eid}-${p.id}" value="${pry.prod[eid+'|'+p.id]==null?'':pryNumIn(pry.prod[eid+'|'+p.id],dec)}" placeholder="0" oninput="pryProdEdit('${eid}','${aid}','${p.id}',this.value)" title="Producción planificada (${unTxt})" style="width:84px;padding:4px 6px;font-size:13px;text-align:right;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/></td>
+          <td style="text-align:right;padding-left:28px;font-weight:700" id="pry-f-${eid}-${p.id}">—</td>
+          <td style="text-align:right;padding-left:28px;font-weight:700;color:${cb.color}" id="pry-c-${eid}-${p.id}">${cb.txt}</td></tr>`;
+      }).join('');
+      const totStock=ps.reduce((acc,p)=>{const o=pry.manual[pryKeyMan(eid,p.id)];return acc+((o!=null?o:stock[p.id])||0);},0)/kU;
+      const totDem=dem!=null&&sumMix>0?ps.reduce((acc,p)=>acc+dem*pryPctMix(p)/100,0):null;
+      h+=`<div class="grid-card" style="margin-bottom:12px;overflow-x:auto" data-eid="${eid}" data-aid="${aid}" data-dec="${dec}" data-ku="${kU}">
+        <div style="padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div style="font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px"><i class="ti ti-chart-arrows-vertical" style="font-size:14px"></i> ${remEsc(a.nombre)}</div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)">Demanda estimada del área:
+            <input type="text" inputmode="decimal" value="${dem==null?'':String(dem).replace('.',',')}" placeholder="0" oninput="pryDemanda('${eid}','${aid}',this.value)" style="width:90px;padding:5px 8px;font-size:14px;font-weight:700;text-align:right;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/> ${unTxt}</div>
+        </div>
+        ${aviso?`<div style="padding:0 12px 8px;font-size:12px;color:var(--amber)"><i class="ti ti-alert-triangle"></i> ${remEsc(aviso)}</div>`:''}
+        <table class="ptbl" style="width:auto;min-width:620px"><thead><tr><th>Producto</th><th style="text-align:right;padding-left:28px;white-space:nowrap">Stock al ${fTxt} (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap">Demanda (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap" title="Producción planificada: se suma al stock">Producción plan (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap" title="Stock − demanda + producción plan">Queda al final (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap" title="(Stock + producción plan) ÷ demanda">% de la demanda cubierto</th></tr></thead>
+        <tbody>${filas}<tr style="background:var(--bg2)"><td style="font-weight:700">Total ${remEsc(a.nombre)}</td><td style="text-align:right;padding-left:28px;padding-right:38px;font-weight:700" id="pry-st-${eid}-${aid}">${pryFmt(totStock,dec)}</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-dt-${eid}-${aid}">${totDem==null?'—':pryFmt(totDem,dec)}</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-pt-${eid}-${aid}">—</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-ft-${eid}-${aid}">—</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-ct-${eid}-${aid}">—</td></tr></tbody></table></div>`;
+    });
+  });
+  cont.innerHTML=h||'<div class="empty"><i class="ti ti-search"></i> No hay productos para mostrar.</div>';
+  cont.querySelectorAll('.grid-card[data-eid]').forEach(c=>pryRecalc(c.getAttribute('data-eid'),c.getAttribute('data-aid')));
+}
+// Recalcula una tarjeta (stock efectivo = escrito a mano o calculado, demanda, % cubierto y totales) sin redibujarla, para no perder el foco.
+function pryRecalc(eid,aid){
+  const card=document.querySelector(`#pry-content [data-eid="${eid}"][data-aid="${aid}"]`);if(!card)return;
+  const dem=pryDemandaArea(eid,aid);
+  const dec=parseInt(card.getAttribute('data-dec'))||0,kU=parseFloat(card.getAttribute('data-ku'))||1;
+  let sum=0,totD=0,totS=0,totP=0,hayS=false,hayP=false;
+  const colorFin=v=>v<0?'#c0392b':'var(--text)';
+  card.querySelectorAll('tr[data-pid]').forEach(tr=>{
+    const pid=tr.getAttribute('data-pid');
+    const td=document.getElementById(`pry-d-${eid}-${pid}`);
+    const pct=parseFloat(td.getAttribute('data-pct'))||0;sum+=pct;
+    const d=dem==null?null:dem*pct/100;td.textContent=d==null?'—':pryFmt(d,dec);if(d!=null)totD+=d;
+    const cs=tr.getAttribute('data-calc');const calcU=cs===''?null:parseFloat(cs);
+    const ov=pry.manual[pryKeyMan(eid,pid)];
+    const efU=ov!=null?ov:calcU;
+    const sk=efU==null?null:efU/kU;if(efU!=null){totS+=efU;hayS=true;}
+    const pr=pry.prod[eid+'|'+pid];if(pr!=null){totP+=pr;hayP=true;}
+    const disp=sk==null&&pr==null?null:(sk||0)+(pr||0);
+    const cb=pryCob(disp,d);const ce=document.getElementById(`pry-c-${eid}-${pid}`);if(ce){ce.textContent=cb.txt;ce.style.color=cb.color;}
+    const fe=document.getElementById(`pry-f-${eid}-${pid}`);
+    if(fe){const fin=disp==null?null:disp-(d||0);fe.textContent=fin==null?'s/d':pryFmt(fin,dec);fe.style.color=fin==null?'var(--text3)':colorFin(fin);}
+    const inp=document.getElementById(`pry-s-${eid}-${pid}`);if(inp)inp.style.borderColor=ov!=null?'#b7791f':'var(--border2)';
+    const rb=tr.querySelector('.pry-rs');if(rb)rb.style.opacity=ov!=null?1:.35;
+    const dl=tr.querySelector('.pry-dl');
+    if(dl){const dc=tr.getAttribute('data-det')||'';const t=ov!=null?('cargado a mano'+(dc?' (calculado: '+dc+')':calcU==null?' (sin cálculo)':'')):dc;dl.textContent=t?'Stock: '+t:'';dl.style.display=t?'':'none';}
+  });
+  const sumOk=dem!=null&&sum>0;
+  const te=document.getElementById(`pry-dt-${eid}-${aid}`);if(te)te.textContent=sumOk?pryFmt(totD,dec):'—';
+  const ts=document.getElementById(`pry-st-${eid}-${aid}`);if(ts)ts.textContent=pryFmt(totS/kU,dec);
+  const tp=document.getElementById(`pry-pt-${eid}-${aid}`);if(tp)tp.textContent=hayP?pryFmt(totP,dec):'—';
+  const dispT=(hayS||hayP)?totS/kU+totP:null;
+  const tf=document.getElementById(`pry-ft-${eid}-${aid}`);if(tf){const fin=dispT==null?null:dispT-(sumOk?totD:0);tf.textContent=fin==null?'s/d':pryFmt(fin,dec);tf.style.color=fin==null?'var(--text3)':colorFin(fin);}
+  const ct=document.getElementById(`pry-ct-${eid}-${aid}`);if(ct){const cb=pryCob(dispT,sumOk?totD:null);ct.textContent=cb.txt;ct.style.color=cb.color;}
+}
+// Producción plan de un producto: se suma al stock. Vacío = sin producción.
+function pryProdEdit(eid,aid,pid,val){
+  const card=document.querySelector(`#pry-content [data-eid="${eid}"][data-aid="${aid}"]`);if(!card)return;
+  const n=pryParseIn(val,parseFloat(card.getAttribute('data-ku'))===1);
+  if(n==null)delete pry.prod[eid+'|'+pid];else pry.prod[eid+'|'+pid]=n;
+  pryGuardarProd();
+  pryRecalc(eid,aid);
+}
+// Escribir la demanda de un área.
+function pryDemanda(eid,aid,val){
+  const t=String(val).trim();
+  if(t==='')delete pry.demanda[eid+'|'+aid];else pry.demanda[eid+'|'+aid]=t;
+  pryGuardarDemanda();
+  pryRecalc(eid,aid);
+}
+// Escribir el stock de un producto a mano (en docenas / unidades según el área). Vacío = vuelve al calculado.
+function pryStockEdit(eid,aid,pid,val){
+  const card=document.querySelector(`#pry-content [data-eid="${eid}"][data-aid="${aid}"]`);if(!card)return;
+  const kU=parseFloat(card.getAttribute('data-ku'))||1;
+  const n=pryParseIn(val,kU===1);
+  if(n==null)delete pry.manual[pryKeyMan(eid,pid)];else pry.manual[pryKeyMan(eid,pid)]=n*kU;
+  pryGuardarManual();
+  pryRecalc(eid,aid);
+}
+// Al salir del casillero: si quedó vacío, muestra de nuevo el valor calculado.
+function pryStockFin(eid,aid,pid){
+  if(pry.manual[pryKeyMan(eid,pid)]!=null)return;
+  const card=document.querySelector(`#pry-content [data-eid="${eid}"][data-aid="${aid}"]`);if(!card)return;
+  const tr=card.querySelector(`tr[data-pid="${pid}"]`),inp=document.getElementById(`pry-s-${eid}-${pid}`);if(!tr||!inp)return;
+  const cs=tr.getAttribute('data-calc');
+  inp.value=cs===''?'':pryNumIn(parseFloat(cs)/(parseFloat(card.getAttribute('data-ku'))||1),parseInt(card.getAttribute('data-dec'))||0);
+}
+// Botón ↺ de cada renglón: vuelve al stock calculado de la carga por depósito.
+function pryStockReset(eid,aid,pid){
+  delete pry.manual[pryKeyMan(eid,pid)];pryGuardarManual();
+  pryStockFin(eid,aid,pid);pryRecalc(eid,aid);
+}
+// Botón "Restablecer todo": borra lo escrito a mano de la fecha elegida (en las empresas a la vista).
+function pryResetTodo(){
+  const f='|'+(pry.plan.fecha||pryFechaSel())+'|';
+  const eSel=(document.getElementById('pry-esel')||{}).value||'all';
+  Object.keys(pry.manual).forEach(k=>{const e=k.split('|')[0];if((eSel==='all'||String(eSel)===e)&&k.indexOf(f)>0)delete pry.manual[k];});
+  pryGuardarManual();pryRender();
+}
+
+// ── Exportar Proyección a Excel / PDF (v4.433), eligiendo las áreas ─────────────────────────────────────
+// Datos de cada área tal como se ven en pantalla (stock efectivo, demanda, producción, queda al final, % cubierto), sin el buscador.
+function pryDatosAreas(){
+  const eSel=(document.getElementById('pry-esel')||{}).value||'all';
+  const todos=pryProductosFinales();
+  const out=[];
+  st.E.filter(e=>eSel==='all'||String(e.id)===String(eSel)).forEach(e=>{
+    const eid=String(e.id);
+    const prodsE=todos.filter(p=>p.empresa_id===eid);if(!prodsE.length)return;
+    const stock=pry.stock[eid]||{};
+    const areas=[...new Set(prodsE.map(p=>p.area_id))].map(id=>st.A.find(a=>String(a.id)===id)).filter(Boolean)
+      .sort((x,y)=>x.nombre.localeCompare(y.nombre,'es',{numeric:true}));
+    areas.forEach(a=>{
+      const aid=String(a.id);
+      const todosArea=prodsE.filter(p=>p.area_id===aid);
+      const ps=[...todosArea].sort((x,y)=>(pryOrdenAlias(x)-pryOrdenAlias(y))||String(x.alias||x.nombre).localeCompare(String(y.alias||y.nombre),'es',{numeric:true}));
+      const sumMix=todosArea.reduce((acc,p)=>acc+pryPctMix(p),0);
+      const un=pryUnidadArea(a.nombre,todosArea),kU=un==='u'?1:12,dec=un==='u'?0:1;
+      const dem=pryDemandaArea(eid,aid);
+      const filas=ps.map(p=>{
+        const d=dem!=null&&sumMix>0?dem*pryPctMix(p)/100:null;
+        const ov=pry.manual[pryKeyMan(eid,p.id)];
+        const efU=ov!=null?ov:(stock[p.id]==null?null:stock[p.id]);
+        const sk=efU==null?null:efU/kU;
+        const pr=pry.prod[eid+'|'+p.id];const prv=pr==null?null:pr;
+        const disp=sk==null&&prv==null?null:(sk||0)+(prv||0);
+        return{alias:p.alias&&p.alias!==p.nombre?p.alias:'',nombre:p.nombre,codigo:p.codigo||'',sk,d,pr:prv,fin:disp==null?null:disp-(d||0),cov:disp!=null&&d>0?disp/d:null};
+      });
+      let tS=0,tD=0,tP=0,hayS=false,hayP=false,hayD=false;
+      filas.forEach(f=>{if(f.sk!=null){tS+=f.sk;hayS=true;}if(f.d!=null){tD+=f.d;hayD=true;}if(f.pr!=null){tP+=f.pr;hayP=true;}});
+      const disp=(hayS||hayP)?tS+tP:null;
+      out.push({key:eid+'|'+aid,empresa:e.nombre,area:a.nombre,un,dec,dem,filas,
+        tot:{sk:hayS?tS:null,d:hayD?tD:null,pr:hayP?tP:null,fin:disp==null?null:disp-(hayD?tD:0),cov:disp!=null&&hayD&&tD>0?disp/tD:null,hayS,hayP}});
+    });
+  });
+  return out;
+}
+function pryExportar(){
+  const datos=pryDatosAreas();
+  if(!datos.length){alert('No hay áreas para exportar. Esperá a que cargue la pantalla.');return;}
+  pry.expDatos=datos;
+  const ant=document.getElementById('pry-exp-modal');if(ant)ant.remove();
+  const multi=new Set(datos.map(g=>g.empresa)).size>1;
+  const m=document.createElement('div');m.id='pry-exp-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  m.innerHTML=`<div style="background:var(--bg,#fff);color:var(--text,#111);border-radius:12px;max-width:460px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+    <div style="padding:14px 18px;font-weight:700;font-size:15px;border-bottom:.5px solid var(--border,#ddd)">Exportar Proyección</div>
+    <div style="padding:10px 18px;font-size:13px;color:var(--text2,#555)">Elegí las áreas que querés incluir:
+      <div style="margin-top:6px;display:flex;gap:8px"><button class="btn btn-sm" onclick="document.querySelectorAll('.pry-x').forEach(c=>c.checked=true)">Todas</button><button class="btn btn-sm" onclick="document.querySelectorAll('.pry-x').forEach(c=>c.checked=false)">Ninguna</button></div></div>
+    <div style="padding:0 18px 10px;overflow:auto;flex:1">${datos.map((g,i)=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;cursor:pointer"><input type="checkbox" class="pry-x" data-i="${i}" checked/> <span>${multi?'<span style="color:var(--text3,#888);font-size:12px">'+remEsc(g.empresa)+' · </span>':''}${remEsc(g.area)} <span style="color:var(--text3,#888);font-size:12px">(${g.filas.length})</span></span></label>`).join('')}</div>
+    <div style="padding:12px 18px;border-top:.5px solid var(--border,#ddd);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-sm" onclick="document.getElementById('pry-exp-modal').remove()">Cancelar</button>
+      <button class="btn btn-sm" onclick="pryExpHacer('pdf')"><i class="ti ti-printer"></i> PDF / Imprimir</button>
+      <button class="btn btn-sm btn-primary" onclick="pryExpHacer('xlsx')"><i class="ti ti-file-spreadsheet"></i> Excel</button>
+    </div></div>`;
+  document.body.appendChild(m);
+}
+function pryExpSeleccion(){
+  const idx=[...document.querySelectorAll('#pry-exp-modal .pry-x')].filter(c=>c.checked).map(c=>parseInt(c.getAttribute('data-i')));
+  return idx.map(i=>pry.expDatos[i]).filter(Boolean);
+}
+async function pryExpHacer(fmt){
+  const sel=pryExpSeleccion();
+  if(!sel.length){alert('Elegí al menos un área.');return;}
+  document.getElementById('pry-exp-modal').remove();
+  if(fmt==='xlsx')await pryExcel(sel);else pryImprimir(sel);
+}
+function pryFechaTxt(){const f=pryFechaSel();return f.split('-').reverse().join('/');}
+function pryFuenteTxt(){const s=document.getElementById('pry-fuente');return s&&s.options[s.selectedIndex]?s.options[s.selectedIndex].text:'';}
+async function pryExcel(sel){
+  if(!window.XLSX){
+    try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
+    catch(e){alert('No pude cargar el generador de Excel. Revisá la conexión e intentá de nuevo.');return;}
+  }
+  const X=window.XLSX;
+  const aoa=[['PROYECCIÓN — stock al '+pryFechaTxt()+' ('+pryFuenteTxt()+')'],['Stock − demanda + producción plan = queda al final. En docenas; burritos y pizzetas en unidades.'],[]];
+  const marcas=[]; // celdas con fórmula: {r (1-based), tipo}
+  const fmtNum=[];
+  sel.forEach(g=>{
+    aoa.push([g.empresa+' — '+g.area+' ('+(g.un==='u'?'unidades':'docenas')+')'+(g.dem!=null?' · Demanda estimada del área: '+g.dem:'')]);
+    aoa.push(['Código','Alias','Producto','Stock','Demanda','Producción plan','Queda al final','% de la demanda cubierto']);
+    const r0=aoa.length+1;
+    g.filas.forEach(f=>{
+      aoa.push([f.codigo,f.alias,f.nombre,f.sk==null?'':f.sk,f.d==null?'':f.d,f.pr==null?'':f.pr,f.fin==null?'s/d':f.fin,f.cov==null?(f.fin==null?'s/d':''):f.cov]);
+      marcas.push({r:aoa.length,f});
+    });
+    const r1=aoa.length;
+    const t=g.tot;
+    aoa.push(['','','Total '+g.area,t.sk==null?'':t.sk,t.d==null?'':t.d,t.pr==null?'':t.pr,t.fin==null?'s/d':t.fin,t.cov==null?'':t.cov]);
+    marcas.push({r:aoa.length,tot:true,r0,r1,t,dec:g.dec});
+    fmtNum.push({r0,r1:aoa.length,dec:g.dec});
+    aoa.push([]);
+  });
+  const ws=X.utils.aoa_to_sheet(aoa);
+  marcas.forEach(m=>{
+    const r=m.r;
+    if(m.tot){
+      const t=m.t;
+      if(t.sk!=null)ws['D'+r]={t:'n',f:`SUM(D${m.r0}:D${m.r1})`,v:t.sk};
+      if(t.d!=null)ws['E'+r]={t:'n',f:`SUM(E${m.r0}:E${m.r1})`,v:t.d};
+      if(t.pr!=null)ws['F'+r]={t:'n',f:`SUM(F${m.r0}:F${m.r1})`,v:t.pr};
+      if(t.fin!=null)ws['G'+r]={t:'n',f:`D${r}-E${r}+F${r}`,v:t.fin};
+      if(t.cov!=null)ws['H'+r]={t:'n',f:`(D${r}+F${r})/E${r}`,v:t.cov};
+    }else{
+      const f=m.f;
+      if(f.fin!=null)ws['G'+r]={t:'n',f:`D${r}-E${r}+F${r}`,v:f.fin};
+      if(f.cov!=null)ws['H'+r]={t:'n',f:`(D${r}+F${r})/E${r}`,v:f.cov};
+    }
+    ws['H'+r]&&ws['H'+r].t==='n'&&(ws['H'+r].z='0%');
+  });
+  fmtNum.forEach(x=>{for(let r=x.r0;r<=x.r1;r++){['D','E','F','G'].forEach(c=>{const cel=ws[c+r];if(cel&&cel.t==='n')cel.z=x.dec?'#,##0.0':'#,##0';});}});
+  ws['!cols']=[{wch:11},{wch:9},{wch:56},{wch:11},{wch:11},{wch:15},{wch:15},{wch:22}];
+  const wb=X.utils.book_new();
+  X.utils.book_append_sheet(wb,ws,'Proyección');
+  X.writeFile(wb,`proyeccion_${pryFechaSel()}.xlsx`);
+}
+function pryImprimir(sel){
+  const f1=(n,dec)=>n==null?'—':Number(n).toLocaleString('es-AR',{maximumFractionDigits:dec});
+  const ahora=new Date(),p2=n=>String(n).padStart(2,'0');
+  const impr=`${p2(ahora.getDate())}/${p2(ahora.getMonth()+1)}/${ahora.getFullYear()} ${p2(ahora.getHours())}:${p2(ahora.getMinutes())}`;
+  const finTd=(v,dec)=>v==null?'<td class="n" style="color:#888">s/d</td>':`<td class="n b" style="${v<0?'color:#c0392b':''}">${f1(v,dec)}</td>`;
+  const covTd=v=>v==null?'<td class="n" style="color:#888">—</td>':`<td class="n b" style="color:${v>=1?'#1a8a4a':v>=.5?'#b7791f':'#c0392b'}">${Math.round(v*100).toLocaleString('es-AR')}%</td>`;
+  const bloques=sel.map(g=>{
+    const u=g.un==='u'?'u':'doc';
+    const filas=g.filas.map(f=>`<tr><td class="nom"><b>${remEsc(f.alias||f.nombre)}</b>${f.alias?' <span class="sub">'+remEsc(f.nombre)+'</span>':''}</td><td class="n">${f.sk==null?'<span style="color:#888">s/d</span>':f1(f.sk,g.dec)}</td><td class="n">${f1(f.d,g.dec)}</td><td class="n">${f.pr==null?'':f1(f.pr,g.dec)}</td>${finTd(f.fin,g.dec)}${covTd(f.cov)}</tr>`).join('');
+    const t=g.tot;
+    return `<div class="blk"><h2>${remEsc(g.area)} <span class="sub">${remEsc(g.empresa)}${g.dem!=null?' · Demanda estimada del área: '+f1(g.dem,g.dec)+' '+(g.un==='u'?'unidades':'docenas'):''}</span></h2>
+    <table><thead><tr><th class="nom">Producto</th><th class="n">Stock (${u})</th><th class="n">Demanda (${u})</th><th class="n">Prod. plan (${u})</th><th class="n">Queda al final (${u})</th><th class="n">% cubierto</th></tr></thead>
+    <tbody>${filas}<tr class="tot"><td class="nom">Total ${remEsc(g.area)}</td><td class="n">${f1(t.sk,g.dec)}</td><td class="n">${f1(t.d,g.dec)}</td><td class="n">${t.pr==null?'':f1(t.pr,g.dec)}</td>${finTd(t.fin,g.dec)}${covTd(t.cov)}</tr></tbody></table></div>`;
+  }).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Proyección — ${pryFechaTxt()}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Arial,sans-serif;padding:8mm;font-size:10pt;color:#111}
+    h1{font-size:15pt;margin-bottom:2px}
+    .meta{font-size:9pt;color:#555;margin-bottom:10px}
+    .blk{margin-bottom:12px;page-break-inside:avoid}
+    h2{font-size:11.5pt;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
+    .sub{font-weight:400;font-size:8.5pt;color:#777;text-transform:none;letter-spacing:0}
+    table{width:100%;border-collapse:collapse}
+    th{text-align:left;padding:3px 6px;font-size:9pt;border-bottom:2px solid #333;background:#f3f3f1}
+    td{padding:3px 6px;border-bottom:1px solid #ddd;font-size:10pt}
+    .n{text-align:right;white-space:nowrap}.b{font-weight:700}
+    .nom{width:38%}
+    tr.tot td{font-weight:700;border-top:2px solid #333;background:#f3f3f1}
+    @media print{@page{size:A4 portrait;margin:8mm}body{padding:0}}
+  </style></head><body>
+    <h1>PROYECCIÓN</h1>
+    <div class="meta">Stock al ${pryFechaTxt()} (${remEsc(pryFuenteTxt())}) · Queda al final = stock − demanda + producción plan · % cubierto = (stock + producción) ÷ demanda · En docenas; burritos y pizzetas en unidades · Impreso: ${impr}</div>
+    ${bloques}
+    <script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script>
+  </body></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const w=window.open(url,'_blank');
+  setTimeout(()=>URL.revokeObjectURL(url),15000);
+  if(!w)alert('Habilitá popups para este sitio para imprimir / guardar como PDF.');
+}
 
 // ── CONGELADO (v4.411/413) ───────────────────────────────────────────────────────────────────────────────────────────
 // Pedido de Juan Pablo (16/12/2026): "una pestaña en producción, carga de congelado, donde pueda cargar toda la producción de
@@ -13557,10 +14162,11 @@ function prsMapearArticulos(eid){
   const porPid={},codigoAPid={};
   mpData.filter(m=>m.tipo==='terminado'&&m.codigo).forEach(m=>{
     const mn=normTxt(m.nombre);
-    let elegido=prods.find(p=>p.mp_id===m.id);
+    const igualMp=prods.filter(p=>p.mp_id===m.id);
+    let elegido=igualMp.find(p=>p.area_id)||igualMp[0];
     if(!elegido){
       const cands=prods.filter(p=>{const pn=normTxt(p.nombre);return pn&&(mn===pn||mn.startsWith(pn)||pn.startsWith(mn));});
-      cands.sort((a,b)=>normTxt(b.nombre).length-normTxt(a.nombre).length);
+      cands.sort((a,b)=>(normTxt(b.nombre).length-normTxt(a.nombre).length)||((b.area_id?1:0)-(a.area_id?1:0)));
       elegido=cands[0];
     }
     if(!elegido)return;
@@ -14295,7 +14901,7 @@ const CMPT_SQL_TABLA=`create table if not exists conteo_manual_pt (
   updated_at timestamptz default now()
 );`;
 const CMPT_SQL_RLS='alter table conteo_manual_pt disable row level security;';
-let cmpt={filas:[],items:{},fecha:'',eid:'',puedeGuardar:true,errTabla:'',timer:null,grupos:[]};
+let cmpt={filas:[],items:{},calc:{},det:{},infoCalc:'',fecha:'',eid:'',puedeGuardar:true,errTabla:'',timer:null,grupos:[]};
 function cmptClave(f){return f.area+'||'+f.producto;}
 function cmptFmt(n){return n==null?'':String(n).replace('.',',');}
 // Falta/ocupación de un stock (valor) contra el máximo. sdTxt = motivo cuando no hay dato.
@@ -14334,9 +14940,33 @@ async function renderConteoManualPT(){
       const rows=await get('conteo_manual_pt','id=eq.'+encodeURIComponent(fecha+'|'+eid));
       if(rows[0]&&rows[0].items&&typeof rows[0].items==='object')cmpt.items=rows[0].items;
     }catch(e){cmpt.puedeGuardar=false;cmpt.errTabla=String((e&&e.message)||e);}
+    await cmptCalcularDeposito(eid,fecha,filas);
     cmptRender();
   }catch(e){el.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: ${remEsc(String((e&&e.message)||e))}</div>`;console.error(e)}
 }
+// v4.430: lo contado en "Carga por depósito" (de ESA fecha) aparece solo en "Contado (cajas)": suma de todos los depósitos, pasado a cajas
+// (cajas de 48/24 + unidades sueltas ÷ unidades por caja). Se puede pisar a mano; la flecha vuelve al valor calculado.
+async function cmptCalcularDeposito(eid,fecha,filas){
+  cmpt.calc={};cmpt.det={};cmpt.infoCalc='';
+  try{
+    if(!mpData.length){try{await loadMateriasPrimas();}catch(e){}}
+    const r=await pryStockEmpresa(eid,fecha,'deposito',true);
+    if(r.err){cmpt.infoCalc='No pude leer la carga por depósito: '+r.err.slice(0,120);return;}
+    if(!r.fechaStock){cmpt.infoCalc='No hay carga por depósito de esta fecha: escribí el conteo a mano.';return;}
+    filas.forEach(f=>{
+      const mismos=st.Pr.filter(x=>String(x.empresa_id)===String(eid)&&x.nombre===f.producto&&r.stock[x.id]!=null);
+      const p=mismos.find(x=>(st.A.find(a=>a.id===x.area_id)?.nombre||'SA')===f.area)||mismos[0];
+      if(!p)return;
+      const uj=r.ujc[p.id];if(!(uj>0))return;
+      const k=cmptClave(f);
+      cmpt.calc[k]=Math.round(r.stock[p.id]/uj*100)/100;
+      cmpt.det[k]=pryDetalleStock(r.det[p.id]);
+    });
+    cmpt.infoCalc='Los valores en azul se calcularon solos con la carga por depósito del '+fecha.split('-').reverse().join('/')+' (suma de todos los depósitos, en cajas). Escribí encima para ponerlo a mano; la flecha ↺ vuelve al valor calculado.';
+  }catch(e){cmpt.infoCalc='No pude calcular desde la carga por depósito: '+String((e&&e.message)||e).slice(0,120);}
+}
+// Valor que cuenta para una fila: lo escrito a mano o, si no hay, el calculado.
+function cmptEf(f){const k=cmptClave(f);const v=cmpt.items[k];return v!=null?v:(cmpt.calc[k]!=null?cmpt.calc[k]:null);}
 function cmptBannerSQL(){
   const t=cmpt.errTabla;
   const falta=/PGRST205|42P01|Could not find the table|does not exist|schema cache|42501|row-level/i.test(t);
@@ -14351,6 +14981,7 @@ function cmptRender(){
   if(!el)return;
   const filas=cmpt.filas;
   let h=cmpt.errTabla?cmptBannerSQL():'';
+  if(cmpt.infoCalc)h+=`<div style="font-size:12px;color:var(--text3);margin:-4px 0 10px">${remEsc(cmpt.infoCalc)}</div>`;
   if(!filas.length){
     el.innerHTML=h+'<div class="empty"><i class="ti ti-target-arrow"></i>No hay productos con objetivo de depósito calculado para esta empresa. Revisá Configuración stock → Depósitos → Cálculo de stock.</div>';return;
   }
@@ -14364,8 +14995,8 @@ function cmptRender(){
       <table class="stock-tbl"><thead><tr><th style="text-align:left;width:90px">Código</th><th style="text-align:left">Producto</th><th style="text-align:right">Stock Máximo</th><th style="text-align:right;width:130px">Contado (cajas)</th><th style="text-align:right">Falta (% ocup.)</th></tr></thead><tbody>`;
     g.filas.forEach(f=>{
       const i=idx++;g.idxs.push(i);f._i=i;
-      const v=cmpt.items[cmptClave(f)];
-      h+=`<tr class="cmpt-row" data-t="${remEsc(normTxt((f.codigo||'')+' '+f.producto))}"><td style="font-family:monospace;font-size:12px;color:var(--text2)">${remEsc(f.codigo||'')}</td><td style="font-weight:500">${remEsc(f.producto)}</td><td style="text-align:right">${f.stockMax.toLocaleString('es-AR')}</td><td style="text-align:right"><input class="proy-input" type="text" inputmode="decimal" id="cmpt-i-${i}" value="${v!=null?cmptFmt(v):''}" placeholder="—" style="width:90px;text-align:right" oninput="cmptSet(${i},this.value)"/></td><td style="text-align:right" id="cmpt-f-${i}">${objHtmlFaltaVal(v!=null?v:null,f.stockMax,'sin contar')}</td></tr>`;
+      const kf=cmptClave(f);const v=cmpt.items[kf];const cv=cmpt.calc[kf];const ef=v!=null?v:(cv!=null?cv:null);
+      h+=`<tr class="cmpt-row" data-t="${remEsc(normTxt((f.codigo||'')+' '+f.producto))}"><td style="font-family:monospace;font-size:12px;color:var(--text2)">${remEsc(f.codigo||'')}</td><td style="font-weight:500">${remEsc(f.producto)}${cmpt.det[kf]?`<div style="font-weight:400;font-size:11px;color:var(--text3)">Carga por depósito: ${remEsc(cmpt.det[kf])}</div>`:''}</td><td style="text-align:right">${f.stockMax.toLocaleString('es-AR')}</td><td style="text-align:right;white-space:nowrap"><input class="proy-input" type="text" inputmode="decimal" id="cmpt-i-${i}" value="${ef!=null?cmptFmt(ef):''}" placeholder="—" style="width:90px;text-align:right;${v==null&&cv!=null?'color:#1a5fb4;font-style:italic':''}" oninput="cmptSet(${i},this.value)" onchange="cmptFin(${i})"/><button class="btn btn-sm" id="cmpt-r-${i}" title="Volver al valor calculado de la carga por depósito" onclick="cmptReset(${i})" style="padding:3px 6px;margin-left:4px;opacity:${v!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td><td style="text-align:right" id="cmpt-f-${i}">${objHtmlFaltaVal(ef,f.stockMax,'sin contar')}</td></tr>`;
     });
     h+='</tbody></table></div>';
   });
@@ -14375,7 +15006,7 @@ function cmptRender(){
 function cmptTotales(){
   (cmpt.grupos||[]).forEach((g,gi)=>{
     let max=0,cont=0,n=0;
-    g.filas.forEach(f=>{max+=f.stockMax;const v=cmpt.items[cmptClave(f)];if(v!=null){cont+=v;n++;}});
+    g.filas.forEach(f=>{max+=f.stockMax;const v=cmptEf(f);if(v!=null){cont+=v;n++;}});
     const el=document.getElementById('cmpt-ta-'+gi);
     if(el)el.textContent=`Contado ${n}/${g.filas.length} · ${(Math.round(cont*100)/100).toLocaleString('es-AR')} de ${(Math.round(max*100)/100).toLocaleString('es-AR')} cajas`;
   });
@@ -14385,12 +15016,27 @@ function cmptSet(i,val){
   const n=pedNum(val);
   const k=cmptClave(f);
   if(n==null)delete cmpt.items[k];else cmpt.items[k]=n;
+  const ef=cmptEf(f);
   const c=document.getElementById('cmpt-f-'+i);
-  if(c)c.innerHTML=objHtmlFaltaVal(n,f.stockMax,'sin contar');
+  if(c)c.innerHTML=objHtmlFaltaVal(ef,f.stockMax,'sin contar');
+  const inp=document.getElementById('cmpt-i-'+i);if(inp){inp.style.color=n==null&&cmpt.calc[k]!=null?'#1a5fb4':'';inp.style.fontStyle=n==null&&cmpt.calc[k]!=null?'italic':'';}
+  const rb=document.getElementById('cmpt-r-'+i);if(rb)rb.style.opacity=n!=null?1:.35;
   cmptTotales();
   if(!cmpt.puedeGuardar)return;
   clearTimeout(cmpt.timer);cmptMsg('Guardando…');
   cmpt.timer=setTimeout(cmptGuardarYa,700);
+}
+// Al salir del casillero vacío: vuelve a mostrar el valor calculado.
+function cmptFin(i){
+  const f=cmpt.filas.find(x=>x._i===i);if(!f)return;
+  if(cmpt.items[cmptClave(f)]!=null)return;
+  const inp=document.getElementById('cmpt-i-'+i),cv=cmpt.calc[cmptClave(f)];
+  if(inp)inp.value=cv!=null?cmptFmt(cv):'';
+}
+// Flecha ↺: borra lo escrito a mano y deja el calculado de la carga por depósito.
+function cmptReset(i){
+  const f=cmpt.filas.find(x=>x._i===i);if(!f)return;
+  cmptSet(i,'');cmptFin(i);
 }
 async function cmptGuardarYa(){
   clearTimeout(cmpt.timer);cmpt.timer=null;
@@ -14745,9 +15391,13 @@ function showConfigStockTab(t){
 // un depósito en esta app: el campo fijo materias_primas.deposito_id (Stock>Conteo/Maestro>Productos)
 // y la tabla mp_depositos (multi-depósito de Maestro 2) — así no importa por cuál de los dos se
 // haya cargado, aparece igual acá.
+// v4.423: si el artículo tiene depósitos cargados en Configuración (mp_depositos), mandan SOLO esos -- el campo viejo
+// materias_primas.deposito_id quedó desactualizado en algunos (ej. Pizza Zen: Cámara 10 en Configuración, Cámara 6 en el campo viejo)
+// y hacía que salieran también en la hoja del otro depósito. El campo viejo solo vale si no tiene ninguno en mp_depositos.
 function productosDeDeposito(depositoId){
   const ids=new Set();
-  mpData.forEach(m=>{ if(m.deposito_id===depositoId)ids.add(m.id); });
+  const conMulti=new Set(mpDepositosData.map(x=>x.mp_id));
+  mpData.forEach(m=>{ if(m.deposito_id===depositoId&&!conMulti.has(m.id))ids.add(m.id); });
   mpDepositosData.forEach(x=>{ if(x.deposito_id===depositoId)ids.add(x.mp_id); });
   return mpData.filter(m=>ids.has(m.id)).sort((a,b)=>normTxt(a.nombre).localeCompare(normTxt(b.nombre),'es'));
 }
@@ -15525,7 +16175,7 @@ async function guardarSeguridad(){
 
 async function initStock(){
   const hoy=hoyLocal();
-  document.getElementById('stock-hist-fecha').value=hoy;
+  
   if(!document.getElementById('stock-conteo-fecha').value)document.getElementById('stock-conteo-fecha').value=hoy;
   if(!document.getElementById('flexxus-stock-fecha').value)document.getElementById('flexxus-stock-fecha').value=hoy;
   if(!st.E.length){
@@ -15556,6 +16206,7 @@ async function initStock(){
 // as materias primas no tienen empresa_id propio (ver v4.224), así que sin producto vinculado quedan
 // fuera del filtro por empresa pero SÍ aparecen en "Todas las empresas".
 async function renderHistStock(){
+  if(!document.getElementById('stock-hist-content'))return; // v4.429: la pestaña Historial se sacó
   const fecha=document.getElementById('stock-hist-fecha').value;
   const ef=document.getElementById('stock-hist-esel').value;
   const el=document.getElementById('stock-hist-content');
@@ -23088,14 +23739,13 @@ async function cuEliminar(id){
 // Pestañas que piden clave (las elige el usuario maestro en Configuración › Accesos) + usuarios con su propia clave y
 // permiso por área ("solo ver" / "ver y editar") + registro de quién entró a qué y cuándo. Configuración es SOLO de la clave maestra.
 // OJO: es una barrera de la pantalla (el SOPE es un HTML con la base abierta), no seguridad de servidor.
-const ACC_AREAS=[['prod','Producción'],['cmp','Comparación'],['inf','Informes'],['stock','Stock'],['rec','Recetas'],['rrhh','RRHH'],['ped','Pedidos'],['cfg','Configuración'],['etq','Etiquetas'],['rem','Remitos'],['comes','A comer'],['planillas','Planillas']];
+const ACC_AREAS=[['prod','Producción'],['inf','Informes'],['stock','Stock'],['pry','Proyección'],['rec','Recetas'],['rrhh','RRHH'],['ped','Pedidos'],['cfg','Configuración'],['etq','Etiquetas'],['rem','Remitos'],['comes','A comer'],['planillas','Planillas']];
 const accNombreArea=k=>{const a=ACC_AREAS.find(x=>x[0]===k);return a?a[1]:(k==='*'?'todo':k);};
 // Sub-pestañas de cada área que se pueden dar o quitar por usuario: [clave, nombre, id del botón]
 const ACC_PARTES={
   prod:[['plan','Planificación','prodtab-plan'],['rell','Rellenos','prodtab-rell'],['real','Prod. Real','prodtab-real'],['cong','Carga de congelado','prodtab-cong']],
-  cmp:[['semanal','Semanal','ctab-semanal'],['mensual','Producción mensual','ctab-mensual']],
-  inf:[['desv','Desvíos','inftab-desv'],['dash','Dashboard','inftab-dash'],['rend','Rendimiento','inftab-rend'],['diario','Producción del Día','inftab-diario'],['rango','Producción por Rango','inftab-rango'],['pdad','Productividad','inftab-pdad'],['tiempos','Producción con tiempos','inftab-tiempos'],['sim','Simulación','inftab-sim'],['vsp','Real vs Promedio','inftab-vsp'],['sal','Salidas','inftab-sal']],
-  stock:[['conteomanual','Conteo de stock manual','stab-conteomanual'],['flexxus','Conteo stock Flexxus','stab-flexxus'],['hist','Historial','stab-hist'],['config','Configuración stock','stab-config'],['objetivo','Objetivo de stock','stab-objetivo'],['eeuu','Stock EEUU','stab-eeuu'],['congstock','Stock teórico congelado','stab-congstock'],['proy','Proyección semanal','stab-proy']],
+  inf:[['desv','Desvíos','inftab-desv'],['dash','Dashboard','inftab-dash'],['rend','Rendimiento','inftab-rend'],['diario','Producción del Día','inftab-diario'],['rango','Producción por Rango','inftab-rango'],['pdad','Productividad','inftab-pdad'],['tiempos','Producción con tiempos','inftab-tiempos'],['sim','Simulación','inftab-sim'],['vsp','Real vs Promedio','inftab-vsp'],['sal','Salidas','inftab-sal'],['cmp','Comparación','inftab-cmp']],
+  stock:[['conteomanual','Conteo de stock manual','stab-conteomanual'],['cargadep','Carga por depósito','stab-cargadep'],['flexxus','Conteo stock Flexxus','stab-flexxus'],['config','Configuración stock','stab-config'],['objetivo','Objetivo de stock','stab-objetivo'],['eeuu','Stock EEUU','stab-eeuu'],['congstock','Stock teórico congelado','stab-congstock'],['proy','Proyección semanal','stab-proy']],
   rec:[['recetas','Recetas','rtab-recetas'],['consumo','Consumo MP','rtab-consumo'],['consumostock','MP en Stock de Proceso','rtab-consumostock'],['buscarmp','Búsqueda de PT según MP','rtab-buscarmp']],
   rrhh:[['horarios','Horarios','rrhhtab-horarios'],['vacaciones','Vacaciones','rrhhtab-vacaciones'],['indumentaria','Indumentaria','rrhhtab-indumentaria'],['configuracion','Configuración RRHH','rrhhtab-configuracion'],['entrenamiento','Entrenamiento','rrhhtab-entrenamiento'],['controlhoras','Control de horas','rrhhtab-controlhoras']],
   ped:[['recibidos','Recibidos','ptab-recibidos'],['consolidado','Consolidado','ptab-consolidado'],['locales','Pedidos de locales','ptab-locales'],['sucursales','Sucursales','ptab-sucursales']],
@@ -23207,6 +23857,12 @@ function accAplicarPartes(t){
     if(ok&&!primero)primero=b;
     if(!ok&&b.classList.contains('active'))bloqueada=true;
   });
+  if(t==='stock'){ // v4.424: "Carga de stock" y su barra se ven si alguna de las tres cargas está permitida
+    const g=['stab-conteomanual','stab-cargadep','stab-flexxus'].map(id=>document.getElementById(id)).filter(Boolean);
+    const alguna=g.some(b=>b.style.display!=='none');
+    const mb=document.getElementById('stab-cargastock');if(mb)mb.style.display=alguna?'':'none';
+    if(!alguna&&mb&&mb.classList.contains('active')){bloqueada=true;}
+  }
   if(bloqueada&&primero)primero.click();
 }
 // Nivel de la pantalla que se está viendo: si el usuario tiene nivel propio por sub-pestaña, se mira la sub-pestaña abierta.
