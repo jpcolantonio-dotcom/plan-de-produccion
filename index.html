@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.420</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.421</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -13060,7 +13060,7 @@ function cgCajasRemito(it,nombreProd){
   const ur=it.unidades_reales!=null?it.unidades_reales:(it.cantidad_mostrada||0);
   const m=String(it.descripcion||'').match(/CAJA\s+POR\s+(\d+)\s*U\.?/i);
   if(m&&parseInt(m[1],10)>0)return ur/parseInt(m[1],10);
-  return ur/(distEsAtunSinSal(String(it.descripcion||'')+' '+String(nombreProd||''))?24:48);
+  return ur/distCajaCong(String(it.descripcion||'')+' '+String(nombreProd||''));
 }
 function cgArmarSalidasRemitos(){
   const prods=cgProductos();const pm=new Map(prods.map(p=>[p.key,p]));
@@ -21649,17 +21649,20 @@ let distPlanetaCache=[]; // [{rowId, mp}] -- fila de planilla_distribucion + su 
 // la misma presentación en los dos: el código "CAJA POR 24U." (cajas de 24 unidades). Se busca el código equivalente por nombre.
 function distBaseNombre(n){return normTxt(String(n||'').replace(/\s+CAJA\s+POR\s+\d+\s*U\.?\s*$/i,'').replace(/\s+POR\s+UNIDAD\s*$/i,''));}
 function distEsAtunSinSal(n){return /\bATUN\b|SIN SAL/.test(normTxt(n||''));}
+// v4.421: en congelado también van en caja de 24: Atún, Sin sal y Jamón y queso Hojaldre 15 (JH).
+function distEsJH(n){return /^EMPANADA DE JAMON Y QUESO CRUDA TAPA HOJALDRE 15\b/.test(normTxt(n||''));}
+function distCajaCong(n){return(distEsAtunSinSal(n)||distEsJH(n))?24:48;}
 function distUnidCaja(mp){const m=String((mp&&mp.nombre)||'').match(/CAJA\s+POR\s+(\d+)\s*U\.?/i);return m?parseInt(m[1],10):0;}
 // pres: 'ref' (solo cambia Atún / Sin sal) | 'cong' (todas las empanadas pasan a su código de caja)
 function distMpPresentacion(mp,pres){
   if(!mp||!/^EMPANADA/i.test(String(mp.nombre||'').trim()))return mp;
   const as=distEsAtunSinSal(mp.nombre);
   if(pres!=='cong'&&!as)return mp;
-  const objetivo=as?24:48;
+  const objetivo=pres==='cong'?distCajaCong(mp.nombre):24; // ref: solo llega acá Atún / Sin sal
   if(distUnidCaja(mp)===objetivo)return mp;
   const base=distBaseNombre(mp.nombre);
   const todos=(typeof mpData!=='undefined'?mpData:[]).filter(m=>distUnidCaja(m)>0&&distBaseNombre(m.nombre)===base);
-  const cand=todos.find(m=>distUnidCaja(m)===objetivo)||(as?null:todos[0]); // sin caja de 48 (ej. Lomo Cagnoli): la caja que exista
+  const cand=todos.find(m=>distUnidCaja(m)===objetivo)||(objetivo===24&&(as||distEsJH(mp.nombre))?null:todos[0]); // sin caja de 48 (ej. Lomo Cagnoli): la caja que exista
   if(!cand)return mp;
   return{...cand,alias:cand.alias||mp.alias||'',_legacyId:mp.id,_legacyTodo:as};
 }
