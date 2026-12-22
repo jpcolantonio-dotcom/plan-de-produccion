@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.443</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.446</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1535,7 +1535,6 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
   <!-- Sub-tabs -->
   <div style="display:flex;gap:0;border-bottom:.5px solid var(--border);margin-bottom:1.25rem">
     <button class="proy-tab active" id="ptab-recibidos" onclick="showPedTab('recibidos')"><i class="ti ti-inbox"></i> Recibidos</button>
-    <button class="proy-tab" id="ptab-consolidado" onclick="showPedTab('consolidado')"><i class="ti ti-list-check"></i> Consolidado</button>
     <button class="proy-tab" id="ptab-locales" onclick="showPedTab('locales')"><i class="ti ti-clipboard-list"></i> Pedidos de locales</button>
     <button class="proy-tab" id="ptab-sucursales" onclick="showPedTab('sucursales')"><i class="ti ti-building-store"></i> Sucursales</button>
   </div>
@@ -1549,15 +1548,6 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
       </select>
     </div>
     <div id="ped-recibidos-content"><div class="empty"><span class="spinner spinner-dark"></span></div></div>
-  </div>
-  <!-- Consolidado -->
-  <div id="psub-consolidado" style="display:none">
-    <div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Suma de todos los pedidos del día por producto.</div>
-    <div id="ped-consolidado-content"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:1rem;gap:8px">
-      <button class="btn" id="btnExportarPedidosExcel" onclick="exportarPedidosExcel()"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button>
-      <button class="btn btn-primary" onclick="importarAlPlan()"><i class="ti ti-calendar-plus"></i> Importar al plan semanal</button>
-    </div>
   </div>
   <!-- Pedidos de locales (v4.381: antes estaba en Remitos): planillas xlsm de cada local -->
   <div id="psub-locales" style="display:none">
@@ -19903,14 +19893,13 @@ async function pedAvisoPrueba(){
 let pedSubActivo='recibidos';
 function showPedTab(t){
   pedSubActivo=t;
-  ['recibidos','consolidado','locales','sucursales'].forEach(x=>{
+  ['recibidos','locales','sucursales'].forEach(x=>{
     document.getElementById('psub-'+x).style.display=x===t?'block':'none';
     document.getElementById('ptab-'+x).classList.toggle('active',x===t);
   });
   // v4.381: la fecha/empresa/Actualizar de arriba son de los pedidos de sucursales; "Pedidos de locales" trae su propia fecha.
   const ctl=document.getElementById('ped-toolbar-ctl');
   if(ctl)ctl.style.display=t==='locales'?'none':'flex';
-  if(t==='consolidado')renderConsolidado();
   if(t==='sucursales')renderSucursalesList();
   if(t==='locales')pedInit('pedido');
 }
@@ -20063,6 +20052,65 @@ async function pedImprimirHoja(id){
   if(!w)alert('Habilitá popups para este sitio para imprimir.');
 }
 
+// v4.444: al confirmar (o rechazar) un pedido de un local de CONGELADO, lo confirmado para esa fecha pasa a Pedidos de locales (pedidos_locales,
+// fecha del pedido | local). Se recalcula siempre con todos los pedidos confirmados de esa sucursal para esa fecha (así confirmar dos veces o
+// deshacer no duplica). La clave del producto es su alias de Maestro > Configuración, igual que en la planilla; lo cargado a mano ("env.", color) se conserva.
+async function pedSyncWebCongelado(sucId,fecha,silencioso){
+  const suc=sucursalesData.find(x=>x.id===sucId);
+  if(!suc||suc.tipo!=='congelado'||!fecha)return false;
+  try{if(!mpData.length)await loadMateriasPrimas();}catch(e){}
+  try{if(!(cg.cfg.locales||[]).length)await cgCargarCfg();}catch(e){}
+  const conf=await get('pedidos_sucursal',`sucursal_id=eq.${sucId}&fecha=eq.${fecha}&estado=eq.confirmado`);
+  const suma={};
+  conf.forEach(pd=>(pd.items||[]).forEach(it=>{
+    if(!(it.cantidad>0))return;
+    const prod=st.Pr.find(x=>x.id===it.producto_id)||st.Pr.find(x=>x.empresa_id===suc.empresa_id&&normTxt(x.nombre)===normTxt(it.producto));
+    const mp=prod&&prod.mp_id?mpData.find(m=>m.id===prod.mp_id):null;
+    const alias=(mp&&(mp.alias||mp.sigla))||it.sigla||it.producto||'';
+    const k=pedKeyAlias(alias);if(!k)return;
+    const o=suma[k]=suma[k]||{a:alias,p:0};o.p+=Number(it.cantidad)||0;
+  }));
+  const sinSimb=t=>normTxt(t).replace(/[^A-Z0-9]/g,'');
+  const local=(cg.cfg.locales||[]).find(l=>sinSimb(l)===sinSimb(suc.nombre))||String(suc.nombre).toUpperCase();
+  const id=fecha+'|'+local;
+  const rows=await get('pedidos_locales','id=eq.'+encodeURIComponent(id));
+  const fila=rows[0]||null;
+  if(!fila&&!Object.keys(suma).length)return false;
+  const prev=(fila&&fila.items&&typeof fila.items==='object')?fila.items:{};
+  const items={},prevW={};
+  Object.entries(prev).forEach(([k,v])=>{ if(v&&v.w)prevW[k]=v; else items[k]=v; });
+  Object.entries(suma).forEach(([k,o])=>{
+    const ant=items[k]||prevW[k]||{};
+    items[k]={a:o.a,p:Math.round(o.p*1000)/1000,e:ant.e!=null?ant.e:null,c:ant.c||null,w:1};
+  });
+  const res=await fetch(`${SB}/rest/v1/pedidos_locales?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,fecha,local,items,archivo:(fila&&fila.archivo)||null,updated_at:new Date().toISOString()})});
+  if(!res.ok)throw new Error(await res.text());
+  // si la pantalla de Pedidos de locales está abierta en esa fecha, se actualiza
+  if(silencioso)return true;
+  try{
+    await pedCargarFechas();
+    // v4.445: Pedidos de locales queda parado en la fecha del pedido confirmado (antes seguía en la fecha de hoy y parecía vacío)
+    ped.fecha=fecha;ped.tocoFecha=true;
+    await pedCargarDia(fecha);if(document.getElementById('ped-root'))pedRefresh();
+  }catch(e){}
+  return true;
+}
+
+// v4.446: al abrir Pedidos de locales en una fecha, los pedidos web ya CONFIRMADOS de esa fecha (de locales de congelado) pasan solos
+// si todavía no estaban (por ejemplo, los que se confirmaron antes de que existiera el pase automático).
+const pedSyncDias={};
+async function pedSyncDiaWeb(fecha,forzar){
+  if(!fecha||(!forzar&&pedSyncDias[fecha]))return 0;
+  pedSyncDias[fecha]=1;
+  let n=0;
+  try{
+    if(!sucursalesData.length)sucursalesData=await get('sucursales','order=nombre.asc');
+    const conf=await get('pedidos_sucursal',`fecha=eq.${fecha}&estado=eq.confirmado`);
+    const ids=[...new Set(conf.map(p=>p.sucursal_id))].filter(i=>{const s=sucursalesData.find(x=>x.id===i);return s&&s.tipo==='congelado';});
+    for(const i of ids){try{if(await pedSyncWebCongelado(i,fecha,true))n++;}catch(e){console.error(e);delete pedSyncDias[fecha];}}
+  }catch(e){console.error(e);delete pedSyncDias[fecha];}
+  return n;
+}
 async function cambiarEstadoPedido(id,estado){
   try{
     await fetch(`${SB}/rest/v1/pedidos_sucursal?id=eq.${id}`,{
@@ -20072,11 +20120,18 @@ async function cambiarEstadoPedido(id,estado){
     [pedidosData,pedidosRecibidosData].forEach(arr=>{const p=arr.find(x=>x.id===id);if(p)p.estado=estado;});
     renderPedidosRecibidos();
     renderConsolidado();
-    ss('online',estado==='confirmado'?'Pedido confirmado':'Pedido rechazado');
+    let msg=estado==='confirmado'?'Pedido confirmado':'Pedido rechazado';
+    const pp=[...pedidosRecibidosData,...pedidosData].find(x=>x.id===id);
+    if(pp){
+      try{if(await pedSyncWebCongelado(pp.sucursal_id,pp.fecha))msg+=' — pasó a Pedidos de locales ('+String(pp.fecha).split('-').reverse().slice(0,2).join('/')+')';}
+      catch(e){console.error(e);ss('error','El pedido se actualizó, pero no pasó a Pedidos de locales: '+String((e&&e.message)||e).slice(0,140));return;}
+    }
+    ss('online',msg);
   }catch(e){ss('error','Error: '+e.message)}
 }
 
 function renderConsolidado(){
+  if(!document.getElementById('ped-consolidado-content'))return; // v4.444: la pestaña Consolidado se sacó
   const ef=document.getElementById('ped-esel').value;
   const fecha=document.getElementById('ped-fecha').value;
   const el=document.getElementById('ped-consolidado-content');
@@ -23111,7 +23166,7 @@ const PED_SQL_TABLA=`create table if not exists pedidos_locales (
   updated_at timestamptz default now()
 );`;
 const PED_SQL_RLS='alter table pedidos_locales disable row level security;';
-const PED_COLORES={verde:'#C0DD97',amarillo:'#FAC775',rojo:'#F7C1C1'};
+const PED_COLORES={verde:'#C0DD97',amarillo:'#FAC775',rojo:'#F7C1C1',gris:'#DADAD6'};
 const PED_CICLO=[null,'verde','amarillo','rojo'];
 const PED_IGNORAR=['SUB. TOTAL','SUBTOTAL','TOTAL','BURRITOS','PIZZETAS','ZEN','PEDIDO','VARIEDAD'];
 let ped={fecha:'',filas:{},items:[],keys:[],hermanos:[],envCant:null,grupos:[],fechas:[],puedeGuardar:false,errTabla:'',timers:{},pend:[]};
@@ -23287,11 +23342,36 @@ function pedDatosCong(){
   const keys=new Map();
   ls.forEach(l=>Object.entries(ped.filas[l].items).forEach(([k,v])=>{if(!pedEsEtiqueta(v.a||k)&&!keys.has(k))keys.set(k,v.a||k);}));
   const rows=[...keys.entries()].sort((a,b)=>a[1].localeCompare(b[1],'es',{numeric:true})).map(([k,al])=>{
-    let t=0;const vals=ls.map(l=>{const it=ped.filas[l].items[k];const q=it&&it.p!=null?Number(it.p):null;if(q)t+=q;return q||null;});
-    return{k,al,cod:pedCodigoDeKey(k),vals,tot:Math.round(t*1000)/1000};
+    let t=0;const cols=[];const its=[];
+    const vals=ls.map(l=>{const it=ped.filas[l].items[k];const q=it&&it.p!=null?Number(it.p):null;if(q)t+=q;cols.push(it&&it.c?it.c:null);its.push(it||null);return q||null;});
+    return{k,al,cod:pedCodigoDeKey(k),vals,cols,its,tot:Math.round(t*1000)/1000};
   });
   const tots=ls.map(l=>{let t=0;Object.values(ped.filas[l].items).forEach(it=>{if(it&&it.p!=null&&!pedEsEtiqueta(it.a||''))t+=Number(it.p)||0;});return Math.round(t*1000)/1000;});
   return{ls,rows,tots};
+}
+// v4.444: en congelado el casillero "env." es lo que se envió: igual al pedido = verde, menos = amarillo, 0 = gris (doble click cambia el color a mano).
+const PED_CICLO_CONG=[null,'verde','amarillo','gris'];
+function pedColorAutoCong(p,e){
+  if(e==null)return null;
+  if(e===0)return 'gris';
+  if(p==null||e>=p)return 'verde';
+  return 'amarillo';
+}
+function pedCongItem(l,k){const f=ped.filas[l];return f&&f.items?f.items[k]:null;}
+function pedCongPintar(td,c){if(!td)return;td.style.background=c?PED_COLORES[c]:'';td.style.color=c?'#222':'';}
+function pedCongSetEnv(inp){
+  const l=inp.dataset.l,k=inp.dataset.k;const d=pedCongItem(l,k);if(!d)return;
+  const n=pedNum(inp.value);
+  d.e=n;d.c=n!=null?pedColorAutoCong(d.p,n):null;
+  pedCongPintar(inp.closest('td'),d.c);
+  pedGuardarDebounced(l);
+}
+function pedCongCiclo(td){
+  const l=td.dataset.l,k=td.dataset.k;const d=pedCongItem(l,k);if(!d)return;
+  const i=PED_CICLO_CONG.indexOf(d.c||null);
+  d.c=PED_CICLO_CONG[(i+1)%PED_CICLO_CONG.length];
+  pedCongPintar(td,d.c);
+  pedGuardarDebounced(l);
 }
 function pedHtmlImpresionCong(){
   const fechaTxt=envFechaFmt(ped.fecha);
@@ -23299,7 +23379,7 @@ function pedHtmlImpresionCong(){
   const nR=d.rows.length+2;
   const rh=Math.max(3.8,Math.min(7,Math.floor(262/nR*10)/10));
   const fs=rh>=5.6?10:rh>=4.8?9:8;
-  const filas=d.rows.map(r=>`<tr><td class="id">${remEsc(r.cod)}</td><td class="al">${remEsc(r.al)}</td>${r.vals.map(v=>`<td>${v?pedFmt(v):''}</td>`).join('')}<td class="tt">${pedFmt(r.tot)}</td></tr>`).join('');
+  const filas=d.rows.map(r=>`<tr><td class="id">${remEsc(r.cod)}</td><td class="al">${remEsc(r.al)}</td>${r.vals.map((v,j)=>`<td${r.cols[j]?` style="background:${PED_COLORES[r.cols[j]]}"`:''}>${v?pedFmt(v):''}</td>`).join('')}<td class="tt">${pedFmt(r.tot)}</td></tr>`).join('');
   const totRow=`<tr class="gran"><td></td><td class="al">TOTAL CAJAS</td>${d.tots.map(t=>`<td>${pedFmt(t)}</td>`).join('')}<td class="tt">${pedFmt(Math.round(d.tots.reduce((a,b)=>a+b,0)*1000)/1000)}</td></tr>`;
   return`<!DOCTYPE html><html><head><meta charset="UTF-8"/>
   <title>Pedidos de congelado ${fechaTxt}</title>
@@ -23322,15 +23402,25 @@ function pedHtmlImpresionCong(){
   </body></html>`;
 }
 function pedHtmlCong(){
-  const ls=pedLocalesConCarga();
-  if(!ls.length)return `<div class="empty"><i class="ti ti-snowflake"></i> Todavía no hay pedidos de congelado para el ${envFechaFmt(ped.fecha)}. Subí la planilla de cada local con el botón de arriba (el nombre del archivo tiene que empezar con el local, ej. ZELARRAYAN_17-12-2026.xlsx, o elegí el local al confirmar).</div>`;
-  const keys=new Map();
-  ls.forEach(l=>Object.entries(ped.filas[l].items).forEach(([k,v])=>{if(!pedEsEtiqueta(v.a||k)&&!keys.has(k))keys.set(k,v.a||k);}));
-  const filas=[...keys.entries()].sort((a,b)=>a[1].localeCompare(b[1],'es',{numeric:true})).map(([k,al])=>{
-    let t=0;const tds=ls.map(l=>{const it=ped.filas[l].items[k];const q=it&&it.p!=null?Number(it.p):null;if(q)t+=q;return`<td style="text-align:center">${q?pedFmt(q):''}</td>`;}).join('');
-    return`<tr><td class="muted" style="font-size:11px">${remEsc(pedCodigoDeKey(k))}</td><td>${remEsc(al)}</td>${tds}<td style="text-align:right;font-weight:700">${pedFmt(Math.round(t*1000)/1000)}</td></tr>`;}).join('');
-  const tot=ls.map(l=>{let t=0;Object.values(ped.filas[l].items).forEach(it=>{if(it&&it.p!=null&&!pedEsEtiqueta(it.a||''))t+=Number(it.p)||0;});return`<td style="text-align:center">${pedFmt(Math.round(t*1000)/1000)}</td>`;}).join('');
-  return`<div class="stock-card" style="margin:0 0 16px"><div style="padding:10px 14px;background:var(--bg2);border-bottom:.5px solid var(--border);font-weight:600"><i class="ti ti-snowflake"></i> Pedidos de congelado (cajas) · ${envFechaFmt(ped.fecha)} · ${ls.map(remEsc).join(', ')} <button class="btn btn-xs" style="float:right" onclick="pedImprimir()"><i class="ti ti-printer"></i> Imprimir</button></div><div style="overflow-x:auto"><table class="stock-tbl"><thead><tr><th style="width:110px">ID</th><th>Producto</th>${ls.map(l=>`<th style="text-align:center">${remEsc(l)} <button class="btn btn-xs" title="Borrar el pedido de ${remEsc(l)} de esta fecha" data-l="${remEsc(l).replace(/\"/g,'&quot;')}" onclick="pedBorrarLocal(this.dataset.l)" style="margin-left:4px"><i class="ti ti-trash"></i></button></th>`).join('')}<th style="text-align:right">TOTAL</th></tr></thead><tbody>${filas}</tbody><tfoot><tr style="font-weight:700"><td></td><td>TOTAL</td>${tot}<td></td></tr></tfoot></table></div></div>`;
+  const d=pedDatosCong();const ls=d.ls;
+  if(!ls.length){
+    const otras=(ped.fechas||[]).filter(f=>f!==ped.fecha).slice(0,6);
+    var hintFechas=otras.length?`<div style="margin-top:10px">Fechas con pedidos guardados: ${otras.map(f=>`<a href="#" onclick="pedCambiarFecha('${f}');return false" style="margin-right:8px">${envFechaFmt(f)}</a>`).join('')}</div>`:'';
+  }
+  if(!ls.length)return `<div class="empty"><i class="ti ti-snowflake"></i> Todavía no hay pedidos de congelado para el ${envFechaFmt(ped.fecha)}. Subí la planilla de cada local con el botón de arriba (el nombre del archivo tiene que empezar con el local, ej. ZELARRAYAN_17-12-2026.xlsx, o elegí el local al confirmar). Los pedidos que mandan por la web aparecen acá, en la fecha del pedido, cuando los confirmás en Pedidos > Recibidos.${hintFechas}</div>`;
+  const filas=d.rows.map(r=>{
+    const tds=ls.map((l,j)=>{
+      const q=r.vals[j],it=r.its[j];
+      if(!q)return'<td></td>';
+      const bg=r.cols[j]?`background:${PED_COLORES[r.cols[j]]};color:#222;`:'';
+      return`<td data-l="${remEsc(l)}" data-k="${remEsc(r.k)}" ondblclick="pedCongCiclo(this)" title="Escribí lo enviado: igual al pedido = verde · menos = amarillo · 0 = gris. Doble click: cambia el color" style="text-align:center;padding:4px;cursor:pointer;user-select:none;${bg}"><div style="font-weight:700;font-size:14px">${pedFmt(q)}</div><input type="text" inputmode="decimal" placeholder="env." value="${it&&it.e!=null?remEsc(pedFmt(it.e)):''}" data-l="${remEsc(l)}" data-k="${remEsc(r.k)}" onchange="pedCongSetEnv(this)" ondblclick="event.stopPropagation()" style="width:46px;margin-top:2px;padding:2px 3px;font-size:12px;text-align:center;border:.5px solid var(--border2);border-radius:6px;background:rgba(255,255,255,.7);color:#222"/></td>`;
+    }).join('');
+    return`<tr><td class="muted" style="font-size:11px">${remEsc(r.cod)}</td><td>${remEsc(r.al)}</td>${tds}<td style="text-align:right;font-weight:700">${pedFmt(r.tot)}</td></tr>`;
+  }).join('');
+  const tot=d.tots.map(t=>`<td style="text-align:center">${pedFmt(t)}</td>`).join('');
+  return`<div class="stock-card" style="margin:0 0 16px"><div style="padding:10px 14px;background:var(--bg2);border-bottom:.5px solid var(--border);font-weight:600"><i class="ti ti-snowflake"></i> Pedidos de congelado (cajas) · ${envFechaFmt(ped.fecha)} · ${ls.map(remEsc).join(', ')} <button class="btn btn-xs" style="float:right" onclick="pedImprimir()"><i class="ti ti-printer"></i> Imprimir</button></div>
+  <div style="padding:6px 14px;font-size:12px;color:var(--text2);border-bottom:.5px solid var(--border)">En <b>env.</b> poné lo que enviás: igual al pedido = <span style="background:${PED_COLORES.verde};padding:0 6px;border-radius:4px">verde</span> · menos = <span style="background:${PED_COLORES.amarillo};padding:0 6px;border-radius:4px">amarillo</span> · 0 = <span style="background:${PED_COLORES.gris};padding:0 6px;border-radius:4px">gris</span>. Doble click en el casillero cambia el color a mano.</div>
+  <div style="overflow-x:auto"><table class="stock-tbl"><thead><tr><th style="width:110px">ID</th><th>Producto</th>${ls.map(l=>`<th style="text-align:center">${remEsc(l)} <button class="btn btn-xs" title="Borrar el pedido de ${remEsc(l)} de esta fecha" data-l="${remEsc(l).replace(/"/g,'&quot;')}" onclick="pedBorrarLocal(this.dataset.l)" style="margin-left:4px"><i class="ti ti-trash"></i></button></th>`).join('')}<th style="text-align:right">TOTAL</th></tr></thead><tbody>${filas}</tbody><tfoot><tr style="font-weight:700"><td></td><td>TOTAL</td>${tot}<td></td></tr></tfoot></table></div></div>`;
 }
 // v4.417: borrar el pedido de un local en la fecha elegida (ej. un local cargado con el nombre mal).
 async function pedBorrarLocal(local){
@@ -23362,6 +23452,7 @@ async function pedCargarFechas(){
 }
 async function pedCargarDia(fecha){
   ped.filas={};ped.envCant=null;
+  try{await pedSyncDiaWeb(fecha);}catch(e){}
   // v4.368: lo realmente entregado sale de la planilla Envío a locales de la misma fecha (tabla envios_locales).
   try{
     const er=await get('envios_locales','id=eq.'+encodeURIComponent(fecha));
@@ -24020,7 +24111,7 @@ const ACC_PARTES={
   stock:[['conteomanual','Conteo de stock manual','stab-conteomanual'],['cargadep','Carga por depósito','stab-cargadep'],['flexxus','Conteo stock Flexxus','stab-flexxus'],['config','Configuración stock','stab-config'],['objetivo','Objetivo de stock','stab-objetivo'],['eeuu','Stock EEUU','stab-eeuu'],['congstock','Stock teórico congelado','stab-congstock'],['proy','Proyección semanal','stab-proy']],
   rec:[['recetas','Recetas','rtab-recetas'],['consumo','Consumo MP','rtab-consumo'],['consumostock','MP en Stock de Proceso','rtab-consumostock'],['buscarmp','Búsqueda de PT según MP','rtab-buscarmp']],
   rrhh:[['horarios','Horarios','rrhhtab-horarios'],['vacaciones','Vacaciones','rrhhtab-vacaciones'],['indumentaria','Indumentaria','rrhhtab-indumentaria'],['configuracion','Configuración RRHH','rrhhtab-configuracion'],['entrenamiento','Entrenamiento','rrhhtab-entrenamiento'],['controlhoras','Control de horas','rrhhtab-controlhoras']],
-  ped:[['recibidos','Recibidos','ptab-recibidos'],['consolidado','Consolidado','ptab-consolidado'],['locales','Pedidos de locales','ptab-locales'],['sucursales','Sucursales','ptab-sucursales']],
+  ped:[['recibidos','Recibidos','ptab-recibidos'],['locales','Pedidos de locales','ptab-locales'],['sucursales','Sucursales','ptab-sucursales']],
   etq:[['nueva','Nueva caja','etab-nueva'],['pend','Pendientes de imprimir','etab-pend'],['stock','Stock congelado','etab-stock']],
   rem:[['subir','Subir remito','remtab-subir'],['historial','Historial','remtab-historial'],['envios','Envío a locales','remtab-envios'],['difped','Entrega vs pedido','remtab-difped'],['config','Configuración remitos','remtab-config']],
   comes:[['lista','Lista del día','comestab-lista'],['personas','Personas','comestab-personas'],['menu','Menú','comestab-menu']]
