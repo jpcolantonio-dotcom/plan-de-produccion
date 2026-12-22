@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.434</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.435</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -20167,37 +20167,52 @@ async function abrirConfigProductos(sucId,sucNombre,empId){
     const asigIds=new Set(asignados.map(a=>a.producto_id||a.producto));
     const todosActivos=asignados.length===0; // si no hay config, todos activos
 
-    // Agrupar por área
+    // Agrupar por área (v4.435: cada área es una sección que se abre/cierra, con casillero para marcar toda el área o de a uno)
     const byArea={};
     prodsConArea.forEach(p=>{const a=p.area_nombre;if(!byArea[a])byArea[a]=[];byArea[a].push(p);});
+    const areasOrden=Object.keys(byArea).sort((x,y)=>(x==='General')-(y==='General')||x.localeCompare(y,'es',{numeric:true}));
 
     const overlay=document.createElement('div');
     overlay.className='modal-overlay';overlay.id='modal-config-prod';
     let rows='';
-    Object.entries(byArea).forEach(([area,aProds])=>{
-      rows+=`<div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;padding:8px 0 4px;border-top:.5px solid var(--border);margin-top:8px">${area}</div>`;
+    areasOrden.forEach((area,i)=>{
+      const aProds=byArea[area];
+      rows+=`<div class="cp-area" data-i="${i}" style="margin-top:8px;border:.5px solid var(--border);border-radius:var(--radius);overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg2);cursor:pointer" onclick="cpColapsar(${i})">
+          <input type="checkbox" id="cpa-${i}" title="Marcar / desmarcar toda el área" onclick="event.stopPropagation();cpMarcarArea(${i},this.checked)" style="width:15px;height:15px;cursor:pointer"/>
+          <span style="flex:1;font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">${area==='General'?'General (sin área)':area}</span>
+          <span id="cpn-${i}" style="font-size:11px;color:var(--text2)"></span>
+          <i class="ti ti-chevron-down" id="cpc-${i}" style="font-size:14px;color:var(--text2)"></i>
+        </div>
+        <div id="cpb-${i}" style="display:none;padding:0 10px">`;
       aProds.forEach(p=>{
         const activo=todosActivos||asigIds.has(p.id)||asigIds.has(p.nombre);
         const asig=asignados.find(a=>a.producto_id===p.id||a.producto===p.nombre);
         const pausado=asig?!asig.activo:false;
-        rows+=`<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:.5px solid var(--border)">
+        const orig=pausado?'pausado':'inactivo';
+        rows+=`<div class="cp-row" data-a="${i}" data-t="${String(p.nombre||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}" data-orig="${orig}" style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:.5px solid var(--border)">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1">
-            <input type="checkbox" id="cp-${p.id}" ${activo&&!pausado?'checked':''} style="width:15px;height:15px;cursor:pointer"/>
+            <input type="checkbox" class="cp-chk" id="cp-${p.id}" data-a="${i}" onchange="cpActualizarArea(${i})" ${activo&&!pausado?'checked':''} style="width:15px;height:15px;cursor:pointer"/>
             <span style="font-size:13px;font-weight:500">${p.nombre}</span>
           </label>
-          ${activo&&!pausado?`<span style="font-size:10px;color:var(--green)">activo</span>`:`<span style="font-size:10px;color:var(--text3)">${pausado?'pausado':'inactivo'}</span>`}
+          <span class="cp-st" style="font-size:10px"></span>
         </div>`;
       });
+      rows+=`</div></div>`;
     });
 
-    overlay.innerHTML=`<div class="modal" style="width:480px;max-height:80vh;overflow-y:auto">
+    overlay.innerHTML=`<div class="modal" style="width:560px;max-width:96vw;max-height:85vh;overflow-y:auto">
       <div class="modal-title"><i class="ti ti-settings"></i> Productos — ${sucNombre}</div>
-      <div class="modal-sub">Marcá los productos que recibe esta sucursal. Desmarcá para pausar temporalmente.</div>
-      <div style="display:flex;gap:8px;margin-bottom:12px">
+      <div class="modal-sub">Marcá los productos que recibe esta sucursal, por área: el casillero del área marca todos sus productos, o elegí de a uno. Desmarcá para pausar temporalmente.</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
         <button class="btn btn-sm" onclick="selectAllCP(true)">Marcar todos</button>
         <button class="btn btn-sm" onclick="selectAllCP(false)">Desmarcar todos</button>
+        <button class="btn btn-sm" onclick="cpExpandir(true)"><i class="ti ti-chevrons-down"></i> Abrir áreas</button>
+        <button class="btn btn-sm" onclick="cpExpandir(false)"><i class="ti ti-chevrons-up"></i> Cerrar áreas</button>
       </div>
+      <input type="text" id="cp-buscar" placeholder="🔍 Buscar producto..." oninput="cpBuscar(this.value)" style="width:100%;margin-bottom:6px;padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
       <div id="cp-lista">${rows}</div>
+      <div id="cp-total" style="font-size:12px;color:var(--text2);margin-top:10px"></div>
       <div class="modal-btns" style="margin-top:16px">
         <button class="btn" onclick="document.getElementById('modal-config-prod').remove()">Cancelar</button>
         <button class="btn btn-primary" onclick="guardarConfigProductos('${sucId}','${empId}')"><i class="ti ti-device-floppy"></i> Guardar</button>
@@ -20207,11 +20222,49 @@ async function abrirConfigProductos(sucId,sucNombre,empId){
     // Guardar referencia a productos para el guardado
     overlay._prods=prodsConArea;
     document.body.appendChild(overlay);
+    areasOrden.forEach((x,i)=>cpActualizarArea(i));
   }catch(e){ss('error','Error: '+e.message)}
 }
 
+// Marcar / desmarcar productos (v4.435): todos, toda un área, o de a uno. Solo cuenta lo que se ve (si hay una búsqueda, marca lo filtrado).
+function cpVisible(el){return el.closest('.cp-row')?el.closest('.cp-row').style.display!=='none':true;}
 function selectAllCP(val){
-  document.querySelectorAll('[id^="cp-"]').forEach(cb=>cb.checked=val);
+  document.querySelectorAll('#modal-config-prod .cp-chk').forEach(cb=>{if(cpVisible(cb))cb.checked=val;});
+  document.querySelectorAll('#modal-config-prod .cp-area').forEach(a=>cpActualizarArea(parseInt(a.getAttribute('data-i'))));
+}
+function cpMarcarArea(i,val){
+  document.querySelectorAll(`#modal-config-prod .cp-chk[data-a="${i}"]`).forEach(cb=>{if(cpVisible(cb))cb.checked=val;});
+  cpActualizarArea(i);
+}
+// Cuenta marcados del área, deja el casillero del área en marcado / medio / vacío y actualiza "activo / inactivo" de cada fila.
+function cpActualizarArea(i){
+  const cbs=[...document.querySelectorAll(`#modal-config-prod .cp-chk[data-a="${i}"]`)];
+  const n=cbs.filter(c=>c.checked).length;
+  const ca=document.getElementById('cpa-'+i);
+  if(ca){ca.checked=n===cbs.length&&n>0;ca.indeterminate=n>0&&n<cbs.length;}
+  const ne=document.getElementById('cpn-'+i);if(ne)ne.textContent=`${n} de ${cbs.length}`;
+  document.querySelectorAll(`#modal-config-prod .cp-row[data-a="${i}"]`).forEach(r=>{
+    const c=r.querySelector('.cp-chk'),st=r.querySelector('.cp-st');
+    if(c.checked){st.textContent='activo';st.style.color='var(--green)';}
+    else{st.textContent=r.getAttribute('data-orig')||'inactivo';st.style.color='var(--text3)';}
+  });
+  const todos=[...document.querySelectorAll('#modal-config-prod .cp-chk')];
+  const t=document.getElementById('cp-total');if(t)t.textContent=`${todos.filter(c=>c.checked).length} productos marcados de ${todos.length}`;
+}
+function cpColapsar(i,abrir){
+  const b=document.getElementById('cpb-'+i),c=document.getElementById('cpc-'+i);if(!b)return;
+  const ab=abrir==null?b.style.display==='none':abrir;
+  b.style.display=ab?'block':'none';if(c)c.className=ab?'ti ti-chevron-up':'ti ti-chevron-down';
+}
+function cpExpandir(ab){document.querySelectorAll('#modal-config-prod .cp-area').forEach(a=>cpColapsar(parseInt(a.getAttribute('data-i')),ab));}
+function cpBuscar(q){
+  const t=String(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  document.querySelectorAll('#modal-config-prod .cp-area').forEach(a=>{
+    const i=parseInt(a.getAttribute('data-i'));let hay=0;
+    a.querySelectorAll('.cp-row').forEach(r=>{const ok=!t||(r.getAttribute('data-t')||'').includes(t);r.style.display=ok?'flex':'none';if(ok)hay++;});
+    a.style.display=hay?'block':'none';
+    if(t)cpColapsar(i,true);
+  });
 }
 
 async function guardarConfigProductos(sucId,empId){
