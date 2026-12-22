@@ -37,6 +37,10 @@ textarea{resize:vertical;min-height:60px}
 .prow{padding:9px 0 11px;border-bottom:.5px solid var(--border)}
 .prow:last-child{border-bottom:none}
 .pname{font-size:14px;font-weight:600;margin-bottom:6px;overflow-wrap:anywhere}
+.sigla{display:inline-block;min-width:26px;text-align:center;padding:1px 6px;margin-right:6px;border-radius:6px;background:var(--text);color:var(--bg);font-size:12px;font-weight:700;letter-spacing:.3px;vertical-align:1px}
+.pdesc{font-size:11px;font-weight:400;color:var(--text2);margin:-3px 0 6px;overflow-wrap:anywhere}
+.prod-uni{display:block;font-size:11px;font-weight:400;color:var(--text2);margin-top:1px}
+input.cell-in::placeholder{color:var(--text3);font-weight:400}
 .pgrid{display:grid;grid-template-columns:1fr 1fr 1fr 12px 1fr 1fr 1fr;gap:4px;align-items:end}
 .pgrid .c{display:flex;flex-direction:column;align-items:stretch;text-align:center;min-width:0}
 .pgrid .lb{font-size:10px;color:var(--text2);margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -238,12 +242,42 @@ function armarItemsPedido(productos,qty,stock,cfgx){
       const cap=capMaxProducto(cfgx.cap[p.area_id||'general']!=null?cfgx.cap[p.area_id||'general']:null,cfgx.mix[p.id]!=null?cfgx.mix[p.id]:null);
       const stk=num(stock[p.id]);
       const it={producto_id:p.id,producto:p.nombre,cantidad:cant};
+      if(p._sigla)it.sigla=p._sigla;
+      if(p._codigo)it.codigo=p._codigo;
+      if(p._ujc)it.unidades_por_caja=p._ujc;
       if(stk!=null)it.stock=stk;
       if(cap!=null){it.cap_max=Math.round(cap*100)/100;it.sugerido=Math.round(sugeridoDe(cap,stk)*100)/100;}
       items.push(it);
     }
   });
   return items;
+}
+
+// ── Datos del producto que vienen de SOPE: sigla/código/descripción (Maestro > Configuración, vinculado por mp_id) y
+// unidades por caja (Stock > Configuración > "Cantidad de producto por caja"). Si el producto no tiene cargada la caja:
+// "CAJA POR nnU." en la descripción; si tampoco, 24 para Sin Sal (S) y Atún (A) y 48 para el resto.
+function ujcDeNombre(t){const m=String(t||'').match(/CAJA\s+POR\s+(\d+)\s*U/i);return m&&parseInt(m[1],10)>0?parseInt(m[1],10):0;}
+function esSinSalOAtun(p,sigla){const sg=String(sigla||'').trim().toUpperCase();const n=normNom(p.nombre);return sg==='S'||sg==='A'||/\bsin sal\b/.test(n)||/\batun\b/.test(n);}
+function unidadesPorCaja(p,mp,cajas,areaNombre){
+  const c=(cajas||[]).find(x=>normNom(x.producto)===normNom(p.nombre)&&(!x.area||normNom(x.area)===normNom(areaNombre)))||(cajas||[]).find(x=>normNom(x.producto)===normNom(p.nombre));
+  if(c&&Number(c.unidades_por_caja)>0)return Number(c.unidades_por_caja);
+  const d=ujcDeNombre(mp&&mp.nombre);if(d)return d;
+  return esSinSalOAtun(p,mp&&mp.sigla)?24:48;
+}
+async function enriquecerProductos(productos,areas){
+  let mps=[],cajas=[];
+  const ids=[...new Set(productos.map(p=>p.mp_id).filter(Boolean))];
+  try{for(let i=0;i<ids.length;i+=60){mps=mps.concat(await get('materias_primas',`id=in.(${ids.slice(i,i+60).join(',')})&select=id,codigo,sigla,nombre`));}}catch{}
+  try{cajas=await get('cajas_producto',`empresa_id=eq.${sesion.empresa_id}`);}catch{}
+  const porId={};mps.forEach(m=>{porId[m.id]=m;});
+  productos.forEach(p=>{
+    const mp=porId[p.mp_id]||null;
+    const a=areas.find(x=>x.id===p.area_id);
+    p._sigla=(mp&&(mp.sigla||mp.codigo))?String(mp.sigla||mp.codigo).trim():'';
+    p._codigo=mp&&mp.codigo?String(mp.codigo).trim():'';
+    p._desc=mp&&mp.nombre&&normNom(mp.nombre)!==normNom(p.nombre)?String(mp.nombre).trim():'';
+    p._ujc=unidadesPorCaja(p,mp,cajas,a?a.nombre:'');
+  });
 }
 
 // ── Estado en memoria de la pantalla de pedido ──────────────────────────────────────────
@@ -290,8 +324,9 @@ function renderLista(){
   const hayCap=Object.values(cfg.cap).some(v=>v!=null);
   const hayMix=Object.values(cfg.mix).some(v=>v!=null);
   let aviso='';
-  if(!hayCap)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> Para que te sugiera el pedido, tocá <b>Configurar mi mix y capacidad</b> y cargá la capacidad total de cada área y el % de venta de cada producto. Mientras tanto podés escribir el pedido a mano.</div>`;
-  else if(cfg.origen==='mixfabrica'&&hayMix)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> El % de venta arranca con el mix de fábrica. Ajustalo al de tu local en <b>Configurar mi mix y capacidad</b> y guardá.</div>`;
+  if(editando)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div><b>1)</b> En cada área, cargá la <b>capacidad máxima total</b> (en cajas). <b>2)</b> Ajustá el <b>% de venta</b> de cada producto. La <b>capacidad máx.</b> de cada producto y el <b>pedido sugerido</b> se calculan solos.</div></div>`;
+  else if(!hayCap)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div>Para que te sugiera el pedido, tocá <b>Configurar mi mix y capacidad</b> y cargá la capacidad total de cada área y el % de venta de cada producto. Mientras tanto podés escribir el pedido a mano.</div></div>`;
+  else if(cfg.origen==='mixfabrica'&&hayMix)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div>El % de venta arranca con el mix de fábrica. Ajustalo al de tu local en <b>Configurar mi mix y capacidad</b> y guardá.</div></div>`;
   document.getElementById('aviso-cfg').innerHTML=aviso;
   document.getElementById('cfg-bar').innerHTML=editando
     ?`<button class="btn btn-primary btn-sm" onclick="guardarCfg()"><i class="ti ti-device-floppy"></i> Guardar configuración</button><button class="btn btn-sm" onclick="cancelarCfg()">Cancelar</button>`
@@ -299,7 +334,7 @@ function renderLista(){
   el.innerHTML=gruposArea.map(g=>{
     const capA=cfg.cap[g.key];
     const cabeza=editando
-      ?`<span>${esc(g.area)}</span><span class="area-cap">Capacidad total <input type="text" inputmode="decimal" class="cell-in pct" value="${capA!=null?esc(String(capA).replace('.',',')):''}" placeholder="0" oninput="onCapArea('${g.key}',this.value)"/> <span class="area-sum" id="asum-${g.key}"></span></span>`
+      ?`<span>${esc(g.area)}</span><span class="area-cap">Capacidad máxima total del área <input type="text" inputmode="decimal" class="cell-in pct" value="${capA!=null?esc(String(capA).replace('.',',')):''}" placeholder="Ej: 120" oninput="onCapArea('${g.key}',this.value)"/> <span class="area-sum" id="asum-${g.key}"></span></span>`
       :`<span>${esc(g.area)}</span><span class="area-cap">Capacidad total: <b>${capA!=null?fmtN(capA):'—'}</b></span>`;
     return `<div class="area-title">${cabeza}</div>`+
     g.productos.map(p=>{
@@ -309,7 +344,8 @@ function renderLista(){
         ?`<input type="text" inputmode="decimal" class="cell-in pct" value="${pct!=null?esc(String(pct).replace('.',',')):''}" placeholder="0" oninput="onPct('${p.id}',this.value)"/>`
         :`<div class="v${pct==null?' vacio':''}">${pct==null?'—':fmtN(pct)+'%'}</div>`;
       return `<div class="prow">
-        <div class="pname">${esc(p.nombre)}${p.unidad?`<span class="prod-uni">${esc(p.unidad)}</span>`:''}</div>
+        <div class="pname">${p._sigla?`<span class="sigla">${esc(p._sigla)}</span>`:''}${esc(p.nombre)}</div>
+        <div class="pdesc">${p._codigo&&p._codigo!==p._sigla?'<b>Cód. Flexxus '+esc(p._codigo)+'</b> · ':''}${p._desc?esc(p._desc)+' · ':''}Caja de ${p._ujc} unidades</div>
         <div class="pgrid">
           <div class="c"><span class="lb">% venta</span>${celdaPct}</div>
           <div class="c"><span class="lb">Cap. máx.</span><div class="v${cap==null?' vacio':''}" id="cap-${p.id}">${cap==null?'—':fmt1(cap)}</div></div>
@@ -371,7 +407,7 @@ async function mostrarPantallaPedido(){
   document.getElementById('tb-suc').textContent=sesion.nombre;
   document.getElementById('tb-emp').textContent=sesion.empresa_nombre||'';
   document.getElementById('fecha-pedido-txt').textContent=fechaPedidoLabel(fechaPedido());
-  document.getElementById('aviso-unidad').textContent='Cantidades en '+(sesion.tipo==='congelado'?'cajas':'bandejas')+'. Cargá tu stock y el pedido sugerido se calcula solo; podés cambiar el pedido a mano.';
+  document.getElementById('aviso-unidad').textContent='Todas las cantidades son en cajas. Cargá tu stock y el pedido sugerido se calcula solo; podés cambiar el pedido a mano.';
   await Promise.all([cargarProductosHabilitados(),cargarHistorial()]);
 }
 
@@ -391,6 +427,7 @@ async function cargarProductosHabilitados(){
       return;
     }
     prodMap={};productosHabilitados.forEach(p=>{prodMap[p.id]=p;});
+    await enriquecerProductos(productosHabilitados,areas);
     gruposArea=agruparPorArea(productosHabilitados,areas);
     est={stock:{},qty:{},manual:{}};editando=false;
     await cargarCfg(productosHabilitados);
@@ -407,10 +444,10 @@ const PED_PATRON='ZZZ-AVISO-PEDIDOS-SUCURSALES-ZZZ';
 const CORREO_FUNCION='smooth-responder';
 function asciiSolo(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\x7E]/g,'').replace(/\s+/g,' ').trim();}
 function correoPedidoHtml(items,fechaTxt,obs){
-  const filas=items.map(it=>`<tr><td style="padding:4px 10px;border-bottom:1px solid #eee">${esc(it.producto)}</td><td style="padding:4px 10px;border-bottom:1px solid #eee;text-align:right"><b>${esc(fmtN(it.cantidad))}</b></td><td style="padding:4px 10px;border-bottom:1px solid #eee;text-align:right;color:#777">${it.stock!=null?esc(fmtN(it.stock)):'-'}</td></tr>`).join('');
+  const filas=items.map(it=>`<tr><td style="padding:4px 10px;border-bottom:1px solid #eee">${it.sigla?`<b>${esc(it.sigla)}</b> - `:''}${esc(it.producto)}${it.codigo&&it.codigo!==it.sigla?` <span style="color:#777">(cód. ${esc(it.codigo)})</span>`:''}</td><td style="padding:4px 10px;border-bottom:1px solid #eee;text-align:right"><b>${esc(fmtN(it.cantidad))}</b></td><td style="padding:4px 10px;border-bottom:1px solid #eee;text-align:right;color:#777">${it.stock!=null?esc(fmtN(it.stock)):'-'}</td></tr>`).join('');
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">
     <p>La sucursal <b>${esc(sesion.nombre)}</b> subió un pedido a SOPE para el <b>${esc(fechaTxt)}</b>.</p>
-    <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 10px;text-align:left">Producto</th><th style="padding:4px 10px">Pedido</th><th style="padding:4px 10px">Stock</th></tr>${filas}</table>
+    <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 10px;text-align:left">Producto</th><th style="padding:4px 10px">Pedido (cajas)</th><th style="padding:4px 10px">Stock</th></tr>${filas}</table>
     ${obs?`<p><b>Observaciones:</b> ${esc(obs)}</p>`:''}
     <p style="color:#777;font-size:12px">Aviso automático de Pedidos Sucursales.</p></div>`;
 }
