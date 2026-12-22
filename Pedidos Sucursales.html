@@ -106,7 +106,11 @@ input[type=text].cell-in.pct{background:var(--amber-bg);border-color:var(--amber
   </div>
 
   <div class="wrap">
-    <div class="alert alert-info"><i class="ti ti-calendar-event"></i> Pedido para <b id="fecha-pedido-txt">&nbsp;</b></div>
+    <div class="card" style="border-color:var(--blue)">
+      <label for="fecha-entrega" style="color:var(--text);font-weight:600"><i class="ti ti-calendar-event"></i> ¿Para qué fecha querés recibir este pedido?</label>
+      <input type="date" id="fecha-entrega" onchange="onFechaEntrega()" style="width:100%;padding:11px 12px;font-size:16px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:inherit"/>
+      <div id="fecha-pedido-txt" style="margin-top:8px;font-size:15px;font-weight:700;color:var(--blue)">&nbsp;</div>
+    </div>
 
     <div id="msg-envio" style="display:none"></div>
 
@@ -254,14 +258,14 @@ function armarItemsPedido(productos,qty,stock,cfgx){
 }
 
 // ── Datos del producto que vienen de SOPE: sigla/código/descripción (Maestro > Configuración, vinculado por mp_id) y
-// unidades por caja (Stock > Configuración > "Cantidad de producto por caja"). Si el producto no tiene cargada la caja:
-// "CAJA POR nnU." en la descripción; si tampoco, 24 para Sin Sal (S) y Atún (A) y 48 para el resto.
+// unidades por caja: primero lo que dice el código de Flexxus ("CAJA POR nnU." en el nombre), después Stock > Configuración >
+// "Cantidad de producto por caja"; si tampoco hay dato, 24 para Sin Sal (S) y Atún (A) y 48 para el resto.
 function ujcDeNombre(t){const m=String(t||'').match(/CAJA\s+POR\s+(\d+)\s*U/i);return m&&parseInt(m[1],10)>0?parseInt(m[1],10):0;}
 function esSinSalOAtun(p,sigla){const sg=String(sigla||'').trim().toUpperCase();const n=normNom(p.nombre);return sg==='S'||sg==='A'||/\bsin sal\b/.test(n)||/\batun\b/.test(n);}
 function unidadesPorCaja(p,mp,cajas,areaNombre){
+  const d=ujcDeNombre(mp&&mp.nombre);if(d)return d;
   const c=(cajas||[]).find(x=>normNom(x.producto)===normNom(p.nombre)&&(!x.area||normNom(x.area)===normNom(areaNombre)))||(cajas||[]).find(x=>normNom(x.producto)===normNom(p.nombre));
   if(c&&Number(c.unidades_por_caja)>0)return Number(c.unidades_por_caja);
-  const d=ujcDeNombre(mp&&mp.nombre);if(d)return d;
   return esSinSalOAtun(p,mp&&mp.sigla)?24:48;
 }
 async function enriquecerProductos(productos,areas){
@@ -278,6 +282,15 @@ async function enriquecerProductos(productos,areas){
     p._desc=mp&&mp.nombre&&normNom(mp.nombre)!==normNom(p.nombre)?String(mp.nombre).trim():'';
     p._ujc=unidadesPorCaja(p,mp,cajas,a?a.nombre:'');
   });
+}
+
+// ── Fecha de entrega: el local elige para cuándo quiere el pedido (mínimo mañana; arranca en mañana) ──
+function onFechaEntrega(){
+  const fe=document.getElementById('fecha-entrega');
+  const el=document.getElementById('fecha-pedido-txt');
+  if(!fe.value){el.textContent='Elegí una fecha';el.style.color='var(--red)';return;}
+  if(fe.value<fechaPedido()){el.textContent='La fecha tiene que ser desde mañana en adelante';el.style.color='var(--red)';return;}
+  el.textContent=fechaPedidoLabel(fe.value);el.style.color='var(--blue)';
 }
 
 // ── Estado en memoria de la pantalla de pedido ──────────────────────────────────────────
@@ -406,7 +419,8 @@ async function mostrarPantallaPedido(){
   document.getElementById('pantalla-pedido').style.display='block';
   document.getElementById('tb-suc').textContent=sesion.nombre;
   document.getElementById('tb-emp').textContent=sesion.empresa_nombre||'';
-  document.getElementById('fecha-pedido-txt').textContent=fechaPedidoLabel(fechaPedido());
+  const fe=document.getElementById('fecha-entrega');
+  fe.min=fechaPedido();fe.value=fechaPedido();onFechaEntrega();
   document.getElementById('aviso-unidad').textContent='Todas las cantidades son en cajas. Cargá tu stock y el pedido sugerido se calcula solo; podés cambiar el pedido a mano.';
   await Promise.all([cargarProductosHabilitados(),cargarHistorial()]);
 }
@@ -473,9 +487,11 @@ async function enviarPedido(){
   }
   const sinStock=productosHabilitados.filter(p=>sugerenciaDe(p).cap!=null&&num(est.stock[p.id])==null).length;
   if(sinStock&&!confirm(`Hay ${sinStock} producto${sinStock>1?'s':''} sin stock cargado (no se les sugirió pedido). ¿Enviar el pedido igual?`))return;
+  const fecha=document.getElementById('fecha-entrega').value;
+  if(!fecha||fecha<fechaPedido()){msgEl.innerHTML='<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Elegí la fecha de entrega (desde mañana en adelante).</div>';msgEl.style.display='block';document.getElementById('fecha-entrega').focus();return;}
+  if(!confirm(`¿Confirmás que querés recibir este pedido el ${fechaPedidoLabel(fecha)}?`))return;
   const btn=document.getElementById('btn-enviar');
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Enviando...';
-  const fecha=fechaPedido();
   const obs=document.getElementById('observaciones').value.trim();
   try{
     await ins('pedidos_sucursal',{
