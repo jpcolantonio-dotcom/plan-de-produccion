@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.448</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.449</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1625,6 +1625,9 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
       <input type="text" id="mp-list-filtro" placeholder="🔍 Buscar por nombre o código..." oninput="filtrarMPList()"
         style="flex:1;min-width:200px;max-width:320px;padding:7px 12px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
       <span id="mp-list-resumen" style="font-size:12px;color:var(--text2)"></span>
+      <span style="flex:1"></span>
+      <select id="mp-qr-alcance" title="Qué etiquetas incluir" style="padding:6px 8px;font-size:12px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="terminado">QR: solo P. Terminado</option><option value="todos">QR: todos con código</option></select>
+      <button class="btn btn-sm" onclick="mpQrImprimir()" title="Hoja A4 con una etiqueta QR por producto (respeta el buscador)"><i class="ti ti-qrcode"></i> Imprimir QR</button>
     </div>
     <div id="mp-bulk-bar" style="display:none;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;padding:8px 10px;background:var(--bg2);border-radius:var(--radius);border:.5px solid var(--border2)">
       <span id="mp-bulk-count" style="font-size:12px;font-weight:600"></span>
@@ -9195,13 +9198,14 @@ async function renderMPList(){
       <col id="mpcol-depositos" style="width:${mpColWidths.depositos}px">
       <col id="mpcol-alias" style="width:${mpColWidths.alias}px">
       <col id="mpcol-stock_minimo" style="width:${mpColWidths.stock_minimo}px">
+      <col style="width:64px">
       <col style="width:60px">
     </colgroup>
     <thead><tr><th style="width:34px"></th>`
     +th('codigo','Código','codigo')+th('nombre','Nombre','nombre')+th('unidad','Unidad','unidad')
     +th('tipo','Tipo','tipo')+thPlain('Depósitos','depositos')+th('alias','Alias','alias')
     +th('stock_minimo','Stock mín.','stock_minimo')
-    +'<th style="width:60px"></th></tr></thead><tbody>';
+    +'<th style="width:64px;text-align:center" title="QR fijo con N° Flexxus + nombre; se genera solo para cada fila con código">QR</th><th style="width:60px"></th></tr></thead><tbody>';
   mpOrdenados().forEach(mp=>{
     const sug=sugerenciaMp(mp);
     const tipo=tipoMpDe(mp);
@@ -9232,6 +9236,7 @@ async function renderMPList(){
       <td><input type="number" min="0" step="any" value="${mp.stock_minimo==null?'':mp.stock_minimo}" placeholder="—" title="Stock mínimo de ${mp.unidad||'referencia'} -- para la futura alerta contra el stock teórico de Flexxus"
         style="width:100%;padding:4px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"
         onchange="updateMP('${mp.id}','stock_minimo',this.value)"/></td>
+      <td style="text-align:center">${mp.codigo?`<div class="mp-qr" data-id="${mp.id}" onclick="mpQrVer('${mp.id}')" title="QR: ${remEsc(mpQrTexto(mp))} — click para ampliar" style="width:44px;height:44px;margin:auto;cursor:pointer;line-height:0"></div>`:'<span style="color:var(--text3)" title="Sin código Flexxus no se genera QR">—</span>'}</td>
       <td style="text-align:center"><button class="btn btn-xs btn-danger" onclick="deleteMP('${mp.id}','${mp.nombre.replace(/'/g,"\'")}')"><i class="ti ti-trash"></i></button></td>
     </tr>`;
   });
@@ -9241,6 +9246,82 @@ async function renderMPList(){
   if(filtro&&filtro.value)filtrarMPList();
   renderMPResumen();
   renderMPBulkBar();
+  mpQrPintar();
+}
+
+// ===== v4.449: QR fijo por producto (N° Flexxus + nombre), generado solo para cada fila de Maestro con código =====
+// El contenido es "código | nombre" (sin tildes, para que lo lea cualquier lector). No se guarda nada: se arma desde Maestro, así
+// un producto nuevo o un código cargado después tiene su QR en cuanto aparece en la lista.
+function mpQrTexto(mp){
+  const sinTil=t=>String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+  return sinTil(mp.codigo)+' | '+sinTil(mp.nombre);
+}
+function mpQrDataUrl(texto,px){
+  return new Promise(res=>{
+    const div=document.createElement('div');div.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(div);
+    try{
+      new window.QRCode(div,{text:texto,width:px,height:px,correctLevel:window.QRCode.CorrectLevel.M});
+      setTimeout(()=>{const c=div.querySelector('canvas'),im=div.querySelector('img');const u=c?c.toDataURL('image/png'):(im?im.src:'');document.body.removeChild(div);res(u);},30);
+    }catch(e){document.body.removeChild(div);res('');}
+  });
+}
+async function mpQrPintar(){
+  const celdas=[...document.querySelectorAll('#mp-list-content .mp-qr')];
+  if(!celdas.length)return;
+  try{await ensureQrLib();}catch(e){celdas.forEach(c=>{c.innerHTML='<span style="font-size:10px;color:var(--text3)">sin lib</span>';});return;}
+  for(const c of celdas){
+    if(c.dataset.ok)continue;
+    const mp=mpData.find(m=>m.id===c.dataset.id);if(!mp||!mp.codigo)continue;
+    c.innerHTML='';
+    try{new window.QRCode(c,{text:mpQrTexto(mp),width:44,height:44,correctLevel:window.QRCode.CorrectLevel.M});c.dataset.ok='1';}catch(e){}
+  }
+}
+async function mpQrVer(id){
+  const mp=mpData.find(m=>m.id===id);if(!mp||!mp.codigo)return;
+  try{await ensureQrLib();}catch(e){alert('No pude cargar el generador de QR (¿sin internet?).');return;}
+  const url=await mpQrDataUrl(mpQrTexto(mp),320);
+  const ov=document.createElement('div');ov.id='mp-qr-modal';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center';
+  ov.onclick=e=>{if(e.target===ov)ov.remove();};
+  ov.innerHTML=`<div style="background:#fff;color:#111;border-radius:12px;padding:20px 24px;text-align:center;max-width:360px">
+    <img src="${url}" style="width:260px;height:260px;display:block;margin:0 auto 10px"/>
+    <div style="font-size:20px;font-weight:700">${remEsc(mp.codigo)}</div>
+    <div style="font-size:13px;margin-top:2px">${remEsc(mp.nombre)}</div>
+    ${mp.alias?`<div style="font-size:12px;color:#666;margin-top:2px">${remEsc(mp.alias)}</div>`:''}
+    <div style="font-size:11px;color:#888;margin-top:6px;font-family:monospace">${remEsc(mpQrTexto(mp))}</div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px">
+      <a class="btn btn-sm" download="QR_${remEsc(String(mp.codigo).replace(/[^A-Za-z0-9_-]/g,''))}.png" href="${url}"><i class="ti ti-download"></i> Descargar PNG</a>
+      <button class="btn btn-sm" onclick="document.getElementById('mp-qr-modal').remove()">Cerrar</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+}
+// Hoja A4 con una etiqueta por producto (QR + código + nombre) para imprimir y recortar.
+async function mpQrImprimir(){
+  const modo=(document.getElementById('mp-qr-alcance')||{}).value||'terminado';
+  let lista=mpData.filter(m=>m.codigo&&String(m.codigo).trim());
+  if(modo==='terminado')lista=lista.filter(m=>tipoMpDe(m)==='terminado');
+  const flt=(document.getElementById('mp-list-filtro')?.value||'').toLowerCase().trim();
+  if(flt)lista=lista.filter(m=>(m.nombre+' '+(m.codigo||'')).toLowerCase().includes(flt));
+  if(!lista.length){alert(modo==='terminado'?'No hay productos marcados como "P. Terminado" con código. Elegí "Todos con código" o marcá el tipo en la lista.':'No hay filas con código para imprimir.');return;}
+  if(lista.length>150&&!confirm(`Son ${lista.length} etiquetas. ¿Generar la hoja igual?`))return;
+  try{await ensureQrLib();}catch(e){alert('No pude cargar el generador de QR (¿sin internet?).');return;}
+  ss('saving','Generando QR...');
+  lista.sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es',{numeric:true}));
+  const et=[];
+  for(const m of lista){et.push({m,url:await mpQrDataUrl(mpQrTexto(m),240)});}
+  const cel=et.map(({m,url})=>`<div class="et"><img src="${url}"/><div class="cd">${remEsc(m.codigo)}</div><div class="nm">${remEsc(m.nombre)}</div></div>`).join('');
+  const w=window.open('','_blank');
+  if(!w){alert('El navegador bloqueó la ventana de impresión. Permitila para este sitio.');ss('online','');return;}
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>QR de productos</title><style>
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{font-family:Arial,sans-serif;padding:8mm}
+    .g{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+    .et{border:1px dashed #999;padding:3mm;text-align:center;break-inside:avoid;height:52mm;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+    .et img{width:32mm;height:32mm}.cd{font-weight:700;font-size:11pt;margin-top:1mm}.nm{font-size:7.5pt;line-height:1.15;margin-top:.5mm;overflow:hidden;max-height:9mm}
+    @media print{@page{size:A4 portrait;margin:8mm}body{padding:0}}
+  </style></head><body><div class="g">${cel}</div><script>window.onload=function(){setTimeout(function(){window.print()},500)};<\/script></body></html>`);
+  w.document.close();
+  ss('online',et.length+' etiquetas QR');
 }
 
 function renderMPResumen(){
@@ -27372,4 +27453,3 @@ init();
 </script>
 </body>
 </html>
-
