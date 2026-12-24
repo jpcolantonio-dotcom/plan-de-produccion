@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.449</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.454</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -314,7 +314,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
   <button class="tab" onclick="T('etq')"><i class="ti ti-qrcode"></i>Etiquetas</button>
   <button class="tab" onclick="T('rem')"><i class="ti ti-truck-delivery"></i>Remitos</button>
   <button class="tab" onclick="T('comes')"><i class="ti ti-tools-kitchen-2"></i>A comer</button>
-  <button class="tab" onclick="T('planillas')"><i class="ti ti-file-text"></i>Planillas</button>
+  <button class="tab" onclick="T('planillas')"><i class="ti ti-printer"></i>Impresión</button>
 </div>
 <div class="pad">
 
@@ -1838,10 +1838,16 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <div id="tab-planillas" class="section">
   <div class="toolbar">
     <div>
-      <div style="font-size:16px;font-weight:600">Planillas</div>
-      <div style="font-size:13px;color:var(--text2)">Planillas para imprimir y completar a mano en fábrica</div>
+      <div style="font-size:16px;font-weight:600">Impresión</div>
+      <div style="font-size:13px;color:var(--text2)">Planillas para imprimir y completar a mano en fábrica · etiquetas con QR</div>
     </div>
   </div>
+  <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
+    <button class="proy-tab active" id="plantab-planillas" onclick="showPlanTab('planillas')"><i class="ti ti-file-text"></i> Planillas</button>
+    <button class="proy-tab" id="plantab-qr" onclick="showPlanTab('qr')"><i class="ti ti-qrcode"></i> Impresión QR / Variedad</button>
+  </div>
+  <div id="plan-sub-qr" style="display:none"></div>
+  <div id="plan-sub-planillas">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
     <div class="grid-card" style="padding:1.25rem;display:flex;flex-direction:column;gap:10px">
       <div style="display:flex;align-items:center;gap:8px">
@@ -1904,6 +1910,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
       </div>
       <button class="btn btn-primary" style="width:100%" onclick="imprimirPlanillaRollos()"><i class="ti ti-printer"></i> Imprimir</button>
     </div>
+  </div>
   </div>
 </div>
 
@@ -23077,6 +23084,231 @@ function envArmarItems(){
   if(movio&&env.puedeGuardar)setTimeout(envGuardarDebounced,0);
   return items;
 }
+// ===== v4.454: Control por escaneo de bandejas en Envío a locales (refrigerados) =====
+// Cada bandeja lleva la etiqueta con el QR del producto ("código Flexxus | nombre"). Se elige el local, se escanea cada bandeja (lector USB/Bluetooth o
+// cámara) y SOPE la cuenta contra el pedido del local de esa fecha (Pedidos de locales): verde = completo, amarillo = faltan, rojo = de más / no pedido.
+// Los errores quedan anotados. Se guarda en la tabla escaneo_locales (id 'fecha|LOCAL'); si no existe todavía queda en este equipo y avisa.
+const ESC_SQL_TABLA=`create table if not exists escaneo_locales (
+  id text primary key,
+  fecha date not null,
+  local text not null,
+  conteo jsonb not null default '{}'::jsonb,
+  log jsonb not null default '[]'::jsonb,
+  updated_at timestamptz default now()
+);`;
+const ESC_SQL_RLS='alter table escaneo_locales disable row level security;';
+const escFmt=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:2});
+const esc={local:null,conteo:{},log:[],errTabla:'',timer:null,cam:null,ultimo:{t:0,code:''}};
+const escId=()=>env.fecha+'|'+esc.local;
+function escBeep(ok){
+  try{
+    const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+    esc.ac=esc.ac||new A();const c=esc.ac;
+    const tono=(f,d,t0)=>{const o=c.createOscillator(),g=c.createGain();o.type=ok?'sine':'square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(c.destination);o.start(c.currentTime+t0);o.stop(c.currentTime+t0+d);};
+    if(ok)tono(1100,.09,0);else{tono(220,.18,0);tono(180,.25,.22);}
+  }catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate(ok?30:[120,60,200]);}catch(e){}
+}
+// Del texto del QR saca el código Flexxus: "60500103 | BURRITO ..." -> "60500103"
+function escCodigoDe(txt){return String(txt||'').split('|')[0].replace(/[^0-9A-Za-z._-]/g,'').trim();}
+function escResolver(code){
+  const mp=mpData.find(m=>m.codigo!=null&&String(m.codigo).trim()===code);
+  if(!mp)return null;
+  const key=pedKeyAlias(mp.alias||mp.sigla||'');
+  return key?{mp,key,alias:String(mp.alias||mp.sigla||mp.nombre).replace(/\s*-?\s*(unidad|caja)\s*$/i,'').trim()}:null;
+}
+function escPedidoItems(){return (env.pedidos&&esc.local&&env.pedidos[esc.local])||{};}
+// Estado por producto: pedido p, escaneado n
+function escFilas(){
+  const ped=escPedidoItems(),filas=[];
+  const keys=new Set([...Object.keys(ped).filter(k=>ped[k]&&Number(ped[k].p)>0&&!pedEsEtiqueta(ped[k].a||k)),...Object.keys(esc.conteo).filter(k=>esc.conteo[k]>0)]);
+  keys.forEach(k=>{
+    const p=ped[k]&&Number(ped[k].p)>0?Number(ped[k].p):0,n=esc.conteo[k]||0;
+    const alias=(ped[k]&&ped[k].a)||esc.alias&&esc.alias[k]||k;
+    // pedido fraccionario (0,5 = una docena): se despacha 1 bandeja
+    const esperado=p>0&&p%1!==0?Math.ceil(p):p;
+    let est='ok';
+    if(p===0)est='nopedido';else if(n<esperado)est='falta';else if(n>esperado)est='sobra';
+    filas.push({k,alias,p,esperado,n,est});
+  });
+  const ord={nopedido:0,sobra:1,falta:2,ok:3};
+  return filas.sort((a,b)=>ord[a.est]-ord[b.est]||String(a.alias).localeCompare(String(b.alias),'es',{numeric:true}));
+}
+async function escAbrir(){
+  if(env.sub==='cong'){alert('Locales congelados: todavía las cajas no tienen QR, así que por ahora el escaneo es solo para locales refrigerados.');return;}
+  try{if(!mpData.length)await loadMateriasPrimas();}catch(e){}
+  try{
+    env.pedidos={};
+    const pr=await get('pedidos_locales','fecha=eq.'+encodeURIComponent(env.fecha));
+    pr.forEach(r=>{if(r.items&&typeof r.items==='object')env.pedidos[r.local]=r.items;});
+  }catch(e){}
+  esc.local=null;esc.conteo={};esc.log=[];esc.alias={};
+  let m=document.getElementById('env-scan-modal');if(m)m.remove();
+  m=document.createElement('div');m.id='env-scan-modal';
+  m.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:9000;overflow:auto';
+  document.body.appendChild(m);
+  escRender();
+}
+function escCerrar(){
+  escCamStop();
+  const m=document.getElementById('env-scan-modal');if(m)m.remove();
+}
+async function escElegirLocal(l){
+  escCamStop();
+  esc.local=l;esc.conteo={};esc.log=[];esc.alias={};esc.errTabla='';
+  let cargado=false;
+  try{
+    const r=await get('escaneo_locales','id=eq.'+encodeURIComponent(escId()));
+    if(r&&r[0]){esc.conteo=r[0].conteo||{};esc.log=Array.isArray(r[0].log)?r[0].log:[];cargado=true;}
+  }catch(e){esc.errTabla=String((e&&e.message)||e);}
+  if(!cargado){try{const s=JSON.parse(localStorage.getItem('escl_'+escId())||'null');if(s){esc.conteo=s.conteo||{};esc.log=s.log||[];}}catch(e){}}
+  escRender();
+  setTimeout(()=>{const i=document.getElementById('esc-in');if(i)i.focus();},50);
+}
+function escGuardar(){
+  try{localStorage.setItem('escl_'+escId(),JSON.stringify({conteo:esc.conteo,log:esc.log}));}catch(e){}
+  clearTimeout(esc.timer);
+  esc.timer=setTimeout(async()=>{
+    const id=escId();
+    try{
+      const res=await fetch(`${SB}/rest/v1/escaneo_locales?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,fecha:env.fecha,local:esc.local,conteo:esc.conteo,log:esc.log,updated_at:new Date().toISOString()})});
+      if(!res.ok)throw new Error(await res.text());
+      if(esc.errTabla){esc.errTabla='';escRenderAviso();}
+    }catch(e){esc.errTabla=String((e&&e.message)||e);escRenderAviso();}
+  },500);
+}
+// Procesa el texto leído de una etiqueta
+function escProcesar(txt){
+  if(!esc.local)return;
+  const code=escCodigoDe(txt);if(!code)return;
+  const ahora=Date.now(),hora=new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  let msg='',ok=true;
+  const r=escResolver(code);
+  if(!r){ok=false;msg='QR no reconocido: '+code;esc.log.push({t:hora,code,motivo:'desconocido'});}
+  else{
+    esc.alias[r.key]=r.alias;
+    const ped=escPedidoItems()[r.key];const p=ped&&Number(ped.p)>0?Number(ped.p):0;
+    const esperado=p>0&&p%1!==0?Math.ceil(p):p;
+    const antes=esc.conteo[r.key]||0;
+    esc.conteo[r.key]=antes+1;
+    if(!p){ok=false;msg=r.alias+': este local NO lo pidió';esc.log.push({t:hora,code,alias:r.alias,motivo:'no pedido'});}
+    else if(antes+1>esperado){ok=false;msg=r.alias+': de más (pidió '+escFmt(p)+', van '+(antes+1)+')';esc.log.push({t:hora,code,alias:r.alias,motivo:'de más'});}
+    else msg=r.alias+' ✓ ('+(antes+1)+' de '+escFmt(esperado)+')';
+  }
+  esc.ultimoMsg={ok,msg};
+  escBeep(ok);
+  escGuardar();escRender(true);
+}
+function escQuitar(k){
+  if(!(esc.conteo[k]>0))return;
+  esc.conteo[k]--;if(esc.conteo[k]<=0)delete esc.conteo[k];
+  esc.log.push({t:new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),alias:(esc.alias&&esc.alias[k])||k,motivo:'quitada a mano'});
+  esc.ultimoMsg={ok:true,msg:'Quitada 1 bandeja de '+((esc.alias&&esc.alias[k])||k)};
+  escGuardar();escRender();
+}
+function escReiniciar(){
+  if(!confirm('¿Reiniciar el conteo de '+esc.local+'? Se borra lo escaneado y el registro de errores de esta fecha.'))return;
+  esc.conteo={};esc.log=[];esc.ultimoMsg=null;escGuardar();escRender();
+}
+function escKey(ev){
+  if(ev.key==='Enter'){ev.preventDefault();const i=ev.target;const v=i.value;i.value='';if(v.trim())escProcesar(v);}
+}
+function escRenderAviso(){
+  const a=document.getElementById('esc-aviso');if(!a)return;
+  a.innerHTML=esc.errTabla?`<div class="alert alert-info" style="display:block;margin-bottom:10px"><b>Queda guardado solo en este equipo.</b> Para guardarlo en SOPE (y verlo desde otra PC) corré este SQL en Supabase (la segunda línea sola):<pre style="background:var(--bg2);padding:8px;border-radius:6px;font-size:11px;overflow:auto;margin:6px 0">${remEsc(ESC_SQL_TABLA)}</pre><pre style="background:var(--bg2);padding:8px;border-radius:6px;font-size:11px;margin:0">${remEsc(ESC_SQL_RLS)}</pre></div>`:'';
+}
+function escRender(escaneo){
+  const m=document.getElementById('env-scan-modal');if(!m)return;
+  const IN='padding:10px 12px;font-size:16px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
+  let h=`<div style="max-width:980px;margin:0 auto;padding:16px">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+    <div style="font-size:18px;font-weight:700"><i class="ti ti-scan"></i> Escanear bandejas · ${envFechaFmt(env.fecha)}</div><span style="flex:1"></span>
+    <button class="btn" onclick="escCerrar()"><i class="ti ti-x"></i> Cerrar</button></div>`;
+  h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">`+ENV_COLS.map(l=>{
+    const ped=(env.pedidos&&env.pedidos[l])||{};const hay=Object.values(ped).some(v=>v&&Number(v.p)>0);
+    return `<button class="btn ${l===esc.local?'btn-primary':''}" style="font-size:15px;padding:10px 16px" onclick="escElegirLocal('${l}')">${l}${hay?'':' <span style="font-size:11px;opacity:.7">(sin pedido)</span>'}</button>`;}).join('')+`</div>`;
+  if(!esc.local){
+    h+=`<div class="empty"><i class="ti ti-building-store"></i> Elegí el local al que le estás armando el envío y escaneá el QR de cada bandeja.</div></div>`;
+    m.innerHTML=h;return;
+  }
+  const filas=escFilas();
+  const ped=escPedidoItems();
+  const hayPedido=Object.values(ped).some(v=>v&&Number(v.p)>0);
+  const totEsp=filas.reduce((a,f)=>a+f.esperado,0),totOk=filas.reduce((a,f)=>a+Math.min(f.n,f.esperado),0);
+  const errores=filas.filter(f=>f.est==='sobra'||f.est==='nopedido').length,faltan=filas.filter(f=>f.est==='falta').length;
+  const completo=hayPedido&&!errores&&!faltan&&filas.length>0;
+  const um=esc.ultimoMsg;
+  h+=`<div id="esc-aviso"></div>`;
+  h+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+    <input id="esc-in" autocomplete="off" inputmode="none" placeholder="Escaneá acá con el lector (o tocá la cámara)…" onkeydown="escKey(event)" onblur="setTimeout(()=>{const i=document.getElementById('esc-in');const a=document.activeElement;if(i&&(!a||a===document.body))i.focus();},150)" style="${IN};flex:1;min-width:260px"/>
+    <button class="btn" style="padding:10px 14px" onclick="escCamToggle()"><i class="ti ti-camera"></i> ${esc.cam?'Cerrar cámara':'Cámara'}</button>
+    <button class="btn" style="padding:10px 14px" onclick="escReiniciar()"><i class="ti ti-refresh"></i> Reiniciar</button></div>`;
+  h+=`<div id="esc-cam" style="display:${esc.cam?'block':'none'};margin-bottom:10px"><video id="esc-video" playsinline muted style="width:100%;max-width:420px;border-radius:10px;background:#000"></video></div>`;
+  if(um)h+=`<div style="padding:12px 16px;border-radius:10px;margin-bottom:10px;font-size:18px;font-weight:700;background:${um.ok?'#C0DD97':'#F7A8A8'};color:${um.ok?'#1b2a0a':'#5a0a0a'}">${remEsc(um.msg)}</div>`;
+  if(!hayPedido)h+=`<div class="alert alert-info" style="display:block;margin-bottom:10px">${esc.local} no tiene pedido cargado para el ${envFechaFmt(env.fecha)} (Pedidos > Pedidos de locales). Todo lo que escanees va a quedar como "no pedido".</div>`;
+  h+=`<div style="padding:12px 16px;border-radius:10px;margin-bottom:12px;background:${completo?'#C0DD97':'var(--bg2)'};display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+    <div style="font-size:22px;font-weight:800">${completo?'✓ Pedido completo':'Control de '+esc.local}</div>
+    <div style="font-size:15px"><b>${totOk}</b> de <b>${escFmt(totEsp)}</b> bandejas/cajas pedidas</div>
+    ${faltan?`<div style="color:#8a4b00;font-weight:700">Faltan en ${faltan} producto${faltan>1?'s':''}</div>`:''}
+    ${errores?`<div style="color:#a01616;font-weight:700">${errores} con error</div>`:''}</div>`;
+  if(!filas.length)h+=`<div class="empty"><i class="ti ti-package"></i> Todavía no hay nada para controlar.</div>`;
+  else{
+    h+=`<div class="stock-card"><table class="stock-tbl"><thead><tr><th>Producto</th><th style="text-align:center;width:90px">Pedido</th><th style="text-align:center;width:110px">Escaneado</th><th style="width:190px">Estado</th><th style="width:60px"></th></tr></thead><tbody>`;
+    filas.forEach(f=>{
+      const c={ok:['#C0DD97','#1b2a0a','Completo ✓'],falta:['#FAC775','#3b2400','Faltan '+escFmt(f.esperado-f.n)],sobra:['#F7A8A8','#5a0a0a','De más: '+escFmt(f.n-f.esperado)],nopedido:['#F7A8A8','#5a0a0a','No lo pidió el local']}[f.est];
+      h+=`<tr><td style="font-weight:700;font-size:16px">${remEsc(f.alias)}</td><td style="text-align:center;font-size:16px">${f.p?escFmt(f.p):'—'}</td><td style="text-align:center;font-size:20px;font-weight:800">${f.n}</td>
+      <td><span style="display:inline-block;padding:3px 10px;border-radius:12px;background:${c[0]};color:${c[1]};font-weight:700;font-size:13px">${c[2]}</span></td>
+      <td><button class="btn btn-xs" title="Quitar 1" onclick="escQuitar('${String(f.k).replace(/'/g,"\\'")}')"><i class="ti ti-minus"></i></button></td></tr>`;
+    });
+    h+='</tbody></table></div>';
+  }
+  const errs=esc.log.filter(x=>x.motivo!=='quitada a mano');
+  if(esc.log.length){
+    h+=`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px;color:var(--text2)">Registro de errores (${errs.length}) y correcciones</summary><div style="margin-top:6px;font-size:12px;color:var(--text2)">${esc.log.slice().reverse().map(x=>`${remEsc(x.t)} · ${remEsc(x.alias||x.code||'')} · <b>${remEsc(x.motivo)}</b>`).join('<br>')}</div></details>`;
+  }
+  h+='</div>';
+  m.innerHTML=h;
+  escRenderAviso();
+  const i=document.getElementById('esc-in');if(i)i.focus();
+  if(esc.cam)escCamAttach();
+}
+// ---- Cámara (jsQR) ----
+async function escCamToggle(){
+  if(esc.cam){escCamStop();escRender();return;}
+  try{
+    if(!window.jsQR)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});
+    esc.cam={stream:await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}}),raf:0};
+    escRender();
+  }catch(e){esc.cam=null;alert('No pude abrir la cámara: '+String((e&&e.message)||e)+'\nRevisá el permiso de cámara del navegador. Si no, usá el lector en el campo de arriba.');}
+}
+function escCamAttach(){
+  const v=document.getElementById('esc-video');if(!v||!esc.cam)return;
+  if(v.srcObject!==esc.cam.stream){v.srcObject=esc.cam.stream;v.play().catch(()=>{});}
+  if(esc.cam.raf)return;
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  const loop=()=>{
+    if(!esc.cam)return;
+    const vv=document.getElementById('esc-video');
+    if(vv&&vv.readyState>=2&&vv.videoWidth){
+      cv.width=vv.videoWidth;cv.height=vv.videoHeight;cx.drawImage(vv,0,0);
+      const im=cx.getImageData(0,0,cv.width,cv.height);
+      const r=window.jsQR(im.data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
+      if(r&&r.data){
+        const t=Date.now();
+        if(t-esc.ultimo.t>1300){esc.ultimo={t,code:r.data};escProcesar(r.data);}
+      }
+    }
+    esc.cam.raf=setTimeout(loop,120);
+  };
+  esc.cam.raf=setTimeout(loop,120);
+}
+function escCamStop(){
+  if(!esc.cam)return;
+  clearTimeout(esc.cam.raf);
+  try{esc.cam.stream.getTracks().forEach(t=>t.stop());}catch(e){}
+  esc.cam=null;
+}
+
 function envRender(){
   env.items=envArmarItems();
   const cont=document.getElementById('rem-content');
@@ -23095,6 +23327,7 @@ function envRender(){
     ${env.guardados.length?`<select onchange="if(this.value)envCambiarFecha(this.value)" style="${IN}" title="Envíos guardados"><option value="">Envíos guardados…</option>${hayActual?'':''}${opts}</select>`:''}
     <span id="env-msg" style="font-size:12px;color:var(--text3)"></span>
     <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-sm" onclick="escAbrir()" title="${env.sub==='cong'?'Congelado: todavía las cajas no tienen QR':'Escanear el QR de cada bandeja y compararlo con el pedido del local'}"><i class="ti ti-scan"></i> Escanear bandejas</button>
       <button class="btn btn-sm" onclick="abrirEditarDistribucionPlaneta()" title="Agregar o quitar productos de la lista"><i class="ti ti-pencil"></i> Editar productos</button>
       <button class="btn btn-sm" onclick="envLimpiar()"><i class="ti ti-eraser"></i> Limpiar</button>
       <button class="btn btn-primary btn-sm" onclick="envImprimir()"><i class="ti ti-printer"></i> Imprimir</button>
@@ -24222,7 +24455,7 @@ async function cuEliminar(id){
 // Pestañas que piden clave (las elige el usuario maestro en Configuración › Accesos) + usuarios con su propia clave y
 // permiso por área ("solo ver" / "ver y editar") + registro de quién entró a qué y cuándo. Configuración es SOLO de la clave maestra.
 // OJO: es una barrera de la pantalla (el SOPE es un HTML con la base abierta), no seguridad de servidor.
-const ACC_AREAS=[['prod','Producción'],['inf','Informes'],['stock','Stock'],['pry','Proyección'],['rec','Recetas'],['rrhh','RRHH'],['ped','Pedidos'],['cfg','Configuración'],['etq','Etiquetas'],['rem','Remitos'],['comes','A comer'],['planillas','Planillas']];
+const ACC_AREAS=[['prod','Producción'],['inf','Informes'],['stock','Stock'],['pry','Proyección'],['rec','Recetas'],['rrhh','RRHH'],['ped','Pedidos'],['cfg','Configuración'],['etq','Etiquetas'],['rem','Remitos'],['comes','A comer'],['planillas','Impresión']];
 const accNombreArea=k=>{const a=ACC_AREAS.find(x=>x[0]===k);return a?a[1]:(k==='*'?'todo':k);};
 // Sub-pestañas de cada área que se pueden dar o quitar por usuario: [clave, nombre, id del botón]
 const ACC_PARTES={
@@ -25154,7 +25387,249 @@ function renderPlanillaTitles(){
     if(el)el.textContent=nombrePlanilla(slug,defecto);
   });
 }
+// ===== v4.450: Impresión QR / Variedad (ex planilla de rótulos "Rotulos_Indiada_Nuevo.xlsx", hoja Variedades) =====
+// Hoja de etiquetas de 5 columnas x 16 filas (80 por hoja, medidas de la planilla Excel). En cada etiqueta: el QR del producto
+// (N° Flexxus + nombre, el mismo de Configuración) a la altura máxima de la etiqueta + el alias + el código de fecha "relleno-cierre-mes".
+// Código de fecha (igual que el Excel, sin ceros a la izquierda): día en que se hizo el relleno - día en que se cerró el producto - mes.
+// v4.451: medidas de la hoja de etiquetas de la planta (cm → mm): etiqueta 17 mm de alto, 5 por renglón y 16 renglones, borde izquierdo 10 mm,
+// borde superior 13 mm. Ancho: dijo 4,8 cm pero 5 × 4,8 = 24 cm no entra en A4 (21 cm); se dejó 38 mm y se puede cambiar en "Ajuste de impresora".
+const QRP_GEO0={w:38,h:17,x0:10,y0:13,cols:5,filas:16};
+const qrp={emp:null,q:{},filtro:'',inicio:1,aj:{x:0,y:0},geo:Object.assign({},QRP_GEO0),g:null,listo:false};
+const qrpCap=()=>Math.max(1,(parseInt(qrp.geo.cols)||1)*(parseInt(qrp.geo.filas)||1));
+function showPlanTab(t){
+  ['planillas','qr'].forEach(id=>{
+    const el=document.getElementById('plan-sub-'+id);if(el)el.style.display=id===t?'block':'none';
+    const b=document.getElementById('plantab-'+id);if(b)b.classList.toggle('active',id===t);
+  });
+  if(t==='qr')qrpInit();
+}
+// Valores de fecha por defecto, como el Excel: cierre = hoy; relleno = ayer (el lunes, el sábado); mes = el del día de relleno.
+// v4.453: relleno CALIENTE = día anterior (lunes → sábado); relleno FRÍO = el día de cierre; mes = el en curso.
+function qrpFechaDefault(){
+  const h=new Date();const r=new Date(h);r.setDate(h.getDate()-(h.getDay()===1?2:1));
+  return {dc:h.getDate(),drC:r.getDate(),mes:h.getMonth()+1};
+}
+// Áreas de Planeta que se imprimen, en este orden, y con qué presentación va el QR (unidad o caja).
+const QRP_AREAS=[['PLANETA','unidad'],['BURRITOS','caja'],['HOJALDRE 13','unidad'],['CRIOLLO 13','unidad'],['PIZZETA','caja'],['T&C 15','unidad']];
+async function qrpInit(){
+  const el=document.getElementById('plan-sub-qr');if(!el)return;
+  try{if(!mpData.length)await loadMateriasPrimas();}catch(e){}
+  if(!qrp.g)qrp.g=qrpFechaDefault();
+  const pl=st.E.find(e=>/PLANETA/.test(normTxt(e.nombre)));qrp.emp=pl?pl.id:(st.E[0]?st.E[0].id:null);
+  try{const a=JSON.parse(localStorage.getItem('qrp_aj')||'null');if(a&&!qrp.listo){qrp.aj.x=+a.x||0;qrp.aj.y=+a.y||0;}}catch(e){}
+  try{const g=JSON.parse(localStorage.getItem('qrp_geo451')||'null');if(g&&!qrp.listo)Object.keys(QRP_GEO0).forEach(k=>{if(+g[k]>0)qrp.geo[k]=+g[k];});}catch(e){}
+  qrp.listo=true;
+  qrpRender();
+}
+function qrpProductos(){
+  const out=[];
+  QRP_AREAS.forEach(([nom,pres])=>{
+    const a=(st.A||[]).find(x=>x.empresa_id===qrp.emp&&normTxt(x.nombre)===normTxt(nom));if(!a)return;
+    const prs=(st.Pr||[]).filter(p=>p.empresa_id===qrp.emp&&p.area_id===a.id).slice()
+      .sort((x,y)=>(x.orden!=null?x.orden:9999)-(y.orden!=null?y.orden:9999)||String(x.nombre).localeCompare(String(y.nombre),'es',{numeric:true}));
+    if(prs.length)out.push({area:a,prs,pres});
+  });
+  return out;
+}
+// Artículo de Maestro que se etiqueta: el vinculado al producto (por unidad) o, en áreas "por caja", su hermano de caja (mismo alias, "CAJA POR nnU.").
+function qrpMpDe(p,pres){
+  const m=mpPorProducto(p);if(!m)return null;
+  if(pres!=='caja')return m;
+  const k=pedKeyAlias(m.alias||m.sigla||'');
+  if(/CAJA POR\s*\d+/i.test(m.nombre||'')||m.unidad_tipo==='caja')return m;
+  return mpData.find(x=>x.id!==m.id&&k&&pedKeyAlias(x.alias||x.sigla||'')===k&&(x.unidad_tipo==='caja'||/CAJA POR\s*\d+/i.test(x.nombre||'')))||null;
+}
+const qrpPresDe={};
+function qrpDatosProd(p){
+  const mp=qrpMpDe(p,qrpPresDe[p.id]);
+  const ok=!!(mp&&mp.codigo&&String(mp.codigo).trim());
+  return {mp,ok,alias:ok?String(mp.alias||mp.sigla||p.nombre).replace(/\s*-?\s*(unidad|caja)\s*$/i,'').trim():''};
+}
+function qrpDef(id,campo){
+  if(campo==='dc')return qrp.g.dc;
+  if(campo==='mes')return qrp.g.mes;
+  const p=(st.Pr||[]).find(x=>x.id===id);
+  return p&&p.elaboracion==='frio'?qrp.g.dc:qrp.g.drC; // sin dato de elaboración: como caliente (día anterior)
+}
+function qrpEf(id,campo){const v=(qrp.q[id]||{})[campo];return(v===''||v==null)?qrpDef(id,campo):+v;}
+function qrpCodigo(id){return qrpEf(id,'dr')+'-'+qrpEf(id,'dc')+'-'+qrpEf(id,'mes');}
+function qrpTotal(){let n=0;Object.values(qrp.q).forEach(o=>{n+=Math.max(0,parseInt(o&&o.n)||0);});return n;}
+function qrpResumen(){
+  const cap=qrpCap(),n=qrpTotal(),ini=Math.min(cap,Math.max(1,parseInt(qrp.inicio)||1)),disp=cap+1-ini;
+  const hojas=n?1+Math.max(0,Math.ceil((n-disp)/cap)):0;
+  const r=document.getElementById('qrp-resumen');
+  if(r)r.innerHTML=n?`<b>${n}</b> etiqueta${n>1?'s':''} · ${hojas} hoja${hojas>1?'s':''} (la primera con ${Math.min(disp,n)} desde la posición ${ini})`:'Sin etiquetas: poné cantidades en la lista.';
+  const d=document.getElementById('qrp-disp');if(d)d.textContent=disp;
+}
+function qrpRender(){
+  const el=document.getElementById('plan-sub-qr');if(!el)return;
+  const inp='padding:5px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
+  const g=qrp.g;
+  let h=`<div class="alert alert-info" style="margin-bottom:10px"><i class="ti ti-info-circle"></i> <span>Hoja de etiquetas (${qrp.geo.cols} por renglón × ${qrp.geo.filas} renglones = ${qrpCap()} por hoja). Cada etiqueta lleva el <b>QR</b> del producto (N° Flexxus + nombre) a la altura máxima, el <b>alias</b> y el código de fecha <b>día de relleno - día de cierre - mes</b>. Los productos sin código Flexxus en Maestro no se pueden imprimir.</span></div>
+  <div class="grid-card" style="padding:12px 14px;margin-bottom:10px;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
+    <label style="font-size:12px;color:var(--text2)">Día de cierre<br><input type="number" min="1" max="31" value="${g.dc}" oninput="qrpSetG('dc',this.value)" style="${inp};width:78px"/></label>
+    <label style="font-size:12px;color:var(--text2)" title="Para los productos de relleno caliente: el día anterior (el lunes, el sábado)">Relleno caliente<br><input type="number" min="1" max="31" value="${g.drC}" oninput="qrpSetG('drC',this.value)" style="${inp};width:96px"/></label>
+    <div style="font-size:12px;color:var(--text2)" title="Para los productos de relleno frío el día de relleno es el mismo día de cierre">Relleno frío<br><b style="font-size:14px;color:var(--text)">= día de cierre</b></div>
+    <label style="font-size:12px;color:var(--text2)">Mes<br><input type="number" min="1" max="12" value="${g.mes}" oninput="qrpSetG('mes',this.value)" style="${inp};width:70px"/></label>
+    <button class="btn btn-xs" onclick="qrpResetG()" title="Volver a los valores de hoy (cierre = hoy; relleno caliente = ayer, el lunes el sábado)"><i class="ti ti-refresh"></i> Hoy</button>
+    <span style="width:1px;align-self:stretch;background:var(--border)"></span>
+    <label style="font-size:12px;color:var(--text2)">Posición de inicio en la hoja<br><input type="number" min="1" max="${qrpCap()}" value="${qrp.inicio}" oninput="qrp.inicio=this.value;qrpResumen()" style="${inp};width:90px"/></label>
+    <div style="font-size:12px;color:var(--text2)">Disponibles<br><b id="qrp-disp" style="font-size:15px;color:var(--text)"></b></div>
+    <span style="flex:1"></span>
+    <details style="font-size:12px;color:var(--text2)"><summary style="cursor:pointer">Ajuste de impresora</summary>
+      <div style="display:flex;gap:8px;margin-top:6px;align-items:center">
+        <label>Derecha (mm) <input type="number" step="0.1" value="${qrp.aj.x}" oninput="qrpSetAj('x',this.value)" style="${inp};width:70px"/></label>
+        <label>Abajo (mm) <input type="number" step="0.1" value="${qrp.aj.y}" oninput="qrpSetAj('y',this.value)" style="${inp};width:70px"/></label>
+      </div><div style="margin-top:4px">Valores negativos mueven a la izquierda / arriba.</div>
+      <div style="margin-top:8px;font-weight:600">Medidas de la hoja (mm)</div>
+      <div style="display:flex;gap:8px;margin-top:4px;align-items:center;flex-wrap:wrap">
+        <label>Ancho etiqueta <input type="number" step="0.1" value="${qrp.geo.w}" oninput="qrpSetGeo('w',this.value)" style="${inp};width:70px"/></label>
+        <label>Alto <input type="number" step="0.1" value="${qrp.geo.h}" oninput="qrpSetGeo('h',this.value)" style="${inp};width:70px"/></label>
+        <label>Borde izq. <input type="number" step="0.1" value="${qrp.geo.x0}" oninput="qrpSetGeo('x0',this.value)" style="${inp};width:70px"/></label>
+        <label>Borde sup. <input type="number" step="0.1" value="${qrp.geo.y0}" oninput="qrpSetGeo('y0',this.value)" style="${inp};width:70px"/></label>
+        <label>Por renglón <input type="number" step="1" min="1" value="${qrp.geo.cols}" oninput="qrpSetGeo('cols',this.value)" style="${inp};width:60px"/></label>
+        <label>Renglones <input type="number" step="1" min="1" value="${qrp.geo.filas}" oninput="qrpSetGeo('filas',this.value)" style="${inp};width:60px"/></label>
+        <button class="btn btn-xs" onclick="qrpResetGeo()">Restaurar</button>
+      </div><div style="margin-top:4px">Se guardan en este navegador.</div></details>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+    <input type="text" placeholder="🔍 Buscar producto o alias..." value="${remEsc(qrp.filtro)}" oninput="qrp.filtro=this.value;qrpFiltrar()" style="${inp};min-width:220px"/>
+    <span id="qrp-resumen" style="font-size:13px"></span>
+    <span style="flex:1"></span>
+    <button class="btn btn-sm" onclick="qrpLimpiar()"><i class="ti ti-eraser"></i> Limpiar cantidades</button>
+    <button class="btn btn-sm" onclick="qrpImprimirPrueba()" title="Imprime solo los contornos de la grilla para probar en papel común y comparar con la hoja de etiquetas"><i class="ti ti-grid-dots"></i> Hoja de prueba</button>
+    <button class="btn btn-primary btn-sm" onclick="qrpImprimir()"><i class="ti ti-printer"></i> Imprimir etiquetas</button>
+  </div>`;
+  const grupos=qrpProductos();
+  if(!grupos.length)h+='<div class="empty"><i class="ti ti-packages"></i> No encontré las áreas de Planeta (Planeta, Burritos, Hojaldre 13, Criollo 13, Pizzeta, T&C 15).</div>';
+  grupos.forEach(({area,prs,pres})=>{
+    h+=`<div class="stock-card qrp-area" style="margin-bottom:10px"><div style="padding:7px 14px;background:var(--bg2);border-bottom:.5px solid var(--border);font-size:12px;font-weight:700;color:var(--blue);letter-spacing:.03em">${remEsc(area.nombre)} <span style="font-weight:500;color:var(--text2)">· por ${pres}</span></div>
+    <table class="stock-tbl"><thead><tr><th style="width:90px">Alias</th><th>Producto</th><th style="width:74px;text-align:center">Relleno</th><th style="width:80px;text-align:center">Cantidad</th><th style="width:84px;text-align:center">Día relleno</th><th style="width:84px;text-align:center">Día cierre</th><th style="width:70px;text-align:center">Mes</th><th style="width:96px;text-align:center">Código</th></tr></thead><tbody>`;
+    prs.forEach(p=>{
+      qrpPresDe[p.id]=pres;
+      const d=qrpDatosProd(p),q=qrp.q[p.id]||{};
+      const txt=(p.nombre+' '+d.alias+' '+(d.mp&&d.mp.codigo||'')).toLowerCase().replace(/"/g,'&quot;');
+      if(!d.ok){h+=`<tr class="qrp-row" data-txt="${txt}" style="opacity:.55"><td colspan="3">${remEsc(p.nombre)}</td><td colspan="5" style="font-size:12px;color:var(--text2)">${pres==='caja'?'sin artículo de caja con código Flexxus en Maestro':'sin código Flexxus en Maestro'} (no se puede imprimir)</td></tr>`;return;}
+      const ci=(c,mx,w)=>`<input type="number" min="1" max="${mx}" value="${q[c]!=null?q[c]:''}"  placeholder="${qrpDef(p.id,c)}" data-c="${c}" oninput="qrpSetQ('${p.id}','${c}',this.value)" style="${inp};width:${w}px;text-align:center"/>`;
+      h+=`<tr class="qrp-row" data-id="${p.id}" data-txt="${txt}"><td><span style="font-family:monospace;font-weight:700;background:var(--bg2);border-radius:4px;padding:1px 6px">${remEsc(d.alias)}</span></td>
+      <td>${remEsc(p.nombre)}<div style="font-size:10.5px;color:var(--text2)">${remEsc(d.mp.codigo)}${pres==='caja'?' · '+remEsc(d.mp.nombre):''}</div></td>
+      <td style="text-align:center;font-size:12px" title="${p.elaboracion?'Elaboración cargada en Configuración > Productos':'Sin Elaboración cargada en Configuración > Productos: se toma como caliente (día anterior)'}">${p.elaboracion==='frio'?'Frío':p.elaboracion==='caliente'?'Caliente':'<span style="color:var(--amber)">—</span>'}</td>
+      <td style="text-align:center"><input type="number" min="0" step="1" value="${q.n!=null?q.n:''}" placeholder="0" oninput="qrpSetQ('${p.id}','n',this.value)" style="${inp};width:62px;text-align:center"/></td>
+      <td style="text-align:center">${ci('dr',31,62)}</td><td style="text-align:center">${ci('dc',31,62)}</td><td style="text-align:center">${ci('mes',12,52)}</td>
+      <td style="text-align:center;font-weight:700" id="qrp-cod-${p.id}">${qrpCodigo(p.id)}</td></tr>`;
+    });
+    h+='</tbody></table></div>';
+  });
+  el.innerHTML=h;
+  qrpResumen();qrpFiltrar();
+}
+function qrpSetG(c,v){const n=parseInt(v);if(!(n>0))return;qrp.g[c]=n;qrpRefrescarPlaceholders();}
+function qrpResetG(){qrp.g=qrpFechaDefault();qrpRender();}
+function qrpSetAj(c,v){qrp.aj[c]=parseFloat(v)||0;try{localStorage.setItem('qrp_aj',JSON.stringify(qrp.aj));}catch(e){}}
+function qrpSetGeo(c,v){const n=parseFloat(v);if(!(n>0))return;qrp.geo[c]=n;try{localStorage.setItem('qrp_geo451',JSON.stringify(qrp.geo));}catch(e){}qrpResumen();}
+function qrpResetGeo(){qrp.geo=Object.assign({},QRP_GEO0);try{localStorage.removeItem('qrp_geo451');}catch(e){}qrpRender();}
+function qrpRefrescarPlaceholders(){
+  document.querySelectorAll('#plan-sub-qr tr.qrp-row[data-id] input[data-c]').forEach(i=>{const tr=i.closest('tr');i.placeholder=qrpDef(tr.dataset.id,i.dataset.c);});
+  document.querySelectorAll('#plan-sub-qr tr.qrp-row[data-id]').forEach(tr=>{const c=document.getElementById('qrp-cod-'+tr.dataset.id);if(c)c.textContent=qrpCodigo(tr.dataset.id);});
+}
+function qrpSetQ(id,c,v){
+  const o=qrp.q[id]=qrp.q[id]||{};
+  if(v===''||v==null)delete o[c];else o[c]=c==='n'?Math.max(0,parseInt(v)||0):parseInt(v);
+  const cc=document.getElementById('qrp-cod-'+id);if(cc)cc.textContent=qrpCodigo(id);
+  if(c==='n')qrpResumen();
+}
+function qrpFiltrar(){
+  const f=(qrp.filtro||'').toLowerCase().trim();
+  document.querySelectorAll('#plan-sub-qr tr.qrp-row').forEach(tr=>{tr.style.display=(!f||tr.dataset.txt.includes(f))?'':'none';});
+  document.querySelectorAll('#plan-sub-qr .qrp-area').forEach(c=>{const v=[...c.querySelectorAll('tr.qrp-row')].some(t=>t.style.display!=='none');c.style.display=v?'':'none';});
+}
+function qrpLimpiar(){Object.values(qrp.q).forEach(o=>{delete o.n;});qrpRender();}
+// QR con zona blanca alrededor (2 módulos), nivel de corrección L (módulos más grandes, se lee mejor en etiquetas chicas)
+function qrpQrImg(texto){
+  return new Promise(res=>{
+    const div=document.createElement('div');div.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(div);
+    try{
+      const q=new window.QRCode(div,{text:texto,width:420,height:420,correctLevel:window.QRCode.CorrectLevel.L});
+      setTimeout(()=>{
+        try{
+          const src=div.querySelector('canvas');const n=q._oQRCode.getModuleCount();
+          const mod=420/n,b=Math.round(mod*2);
+          const out=document.createElement('canvas');out.width=out.height=420+2*b;
+          const cx=out.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,out.width,out.height);cx.drawImage(src,b,b);
+          res(out.toDataURL('image/png'));
+        }catch(e){res('');}
+        document.body.removeChild(div);
+      },30);
+    }catch(e){document.body.removeChild(div);res('');}
+  });
+}
+async function qrpImprimir(){
+  const grupos=qrpProductos();const lista=[];
+  grupos.forEach(({prs,pres})=>prs.forEach(p=>{
+    qrpPresDe[p.id]=pres;
+    const n=Math.max(0,parseInt((qrp.q[p.id]||{}).n)||0);if(!n)return;
+    const d=qrpDatosProd(p);if(!d.ok)return;
+    lista.push({p,d,n,cod:qrpCodigo(p.id)});
+  }));
+  if(!lista.length){alert('Poné la cantidad de etiquetas de algún producto.');return;}
+  for(const x of lista){const dd=x.cod.split('-').map(Number);if(dd.some(v=>!(v>0))){alert('Revisá los días y el mes de '+x.p.nombre+'.');return;}}
+  try{await ensureQrLib();}catch(e){alert('No pude cargar el generador de QR (¿sin internet?).');return;}
+  ss('saving','Generando etiquetas...');
+  const img={};
+  for(const x of lista)img[x.p.id]=await qrpQrImg(mpQrTexto(x.d.mp));
+  const etiquetas=[];
+  lista.forEach(x=>{for(let i=0;i<x.n;i++)etiquetas.push(x);});
+  const G=qrp.geo,cap=qrpCap();
+  const ini=Math.min(cap,Math.max(1,parseInt(qrp.inicio)||1));
+  const hojas=[];let pos=ini-1,cur=new Array(cap).fill(null);
+  etiquetas.forEach(e=>{if(pos>=cap){hojas.push(cur);cur=new Array(cap).fill(null);pos=0;}cur[pos++]=e;});
+  hojas.push(cur);
+  const hmm=`repeat(${parseInt(G.filas)},${G.h}mm)`;
+  const celda=e=>{
+    if(!e)return'<div class="c"></div>';
+    const a=e.d.alias,fs=a.length<=3?17:a.length<=5?14:a.length<=8?11:8.5;
+    return`<div class="c"><img src="${img[e.p.id]}"/><div class="t"><div class="a" style="font-size:${fs}pt">${remEsc(a)}</div><div class="f">${remEsc(e.cod)}</div></div></div>`;
+  };
+  const sheets=hojas.map(c=>`<div class="sh"><div class="gr">${c.map(celda).join('')}</div></div>`).join('');
+  qrpVentana(sheets,'Etiquetas QR',G,'');
+  ss('online',etiquetas.length+' etiquetas en '+hojas.length+' hoja'+(hojas.length>1?'s':''));
+}
+
+// Ventana de impresión: muestra primero las instrucciones (que NO se imprimen) y recién imprime al tocar el botón, así se puede revisar la
+// configuración del cuadro de impresión (la hoja sale a tamaño real solo con escala 100%).
+function qrpVentana(sheets,titulo,G,extraCss){
+  const hmm=`repeat(${parseInt(G.filas)},${G.h}mm)`;
+  const w=window.open('','_blank');
+  if(!w){alert('El navegador bloqueó la ventana de impresión. Permitila para este sitio.');ss('online','');return;}
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>${titulo}</title><style>
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body{background:#fff;font-family:Arial,sans-serif;color:#000}
+    .sh{width:210mm;height:297mm;overflow:hidden;position:relative;page-break-after:always;background:#fff}
+    .sh:last-child{page-break-after:auto}
+    .gr{position:absolute;left:${(G.x0+qrp.aj.x).toFixed(2)}mm;top:${(G.y0+qrp.aj.y).toFixed(2)}mm;display:grid;grid-template-columns:repeat(${parseInt(G.cols)},${G.w}mm);grid-template-rows:${hmm}}
+    .c{display:flex;align-items:center;overflow:hidden;min-width:0}
+    .c img{height:calc(100% - .6mm);width:auto;aspect-ratio:1/1;margin-left:.3mm;flex:none}
+    .t{flex:1;min-width:0;text-align:center;padding:0 .4mm;overflow:hidden}
+    .a{font-weight:700;line-height:1.05;white-space:nowrap}
+    .f{font-weight:700;font-size:9.5pt;line-height:1.1;margin-top:.6mm;white-space:nowrap}
+    .np{font:14px Arial;background:#fff7e0;border-bottom:1px solid #e0c060;padding:12px 16px;position:sticky;top:0;z-index:5}
+    .np b{font-weight:700}.np button{font:600 14px Arial;padding:8px 18px;margin-left:12px;border-radius:6px;border:0;background:#111;color:#fff;cursor:pointer}
+    @media screen{body{background:#ddd}.sh{margin:12px auto;box-shadow:0 1px 6px rgba(0,0,0,.3)}}
+    @media print{.np{display:none}@page{size:A4 portrait;margin:0}}
+    ${extraCss}
+  </style></head><body><div class="np">Para que las etiquetas calcen, en el cuadro de impresión elegí: <b>Papel A4</b> · <b>Vertical</b> · <b>Escala 100% (tamaño real, sin "ajustar a la página")</b> · <b>Márgenes: ninguno</b>.
+  <button onclick="window.print()">Imprimir</button></div>${sheets}</body></html>`);
+  w.document.close();
+}
+// Hoja de prueba: solo los contornos de cada etiqueta con su número, para imprimir en papel común y ponerla a contraluz sobre la hoja de etiquetas.
+function qrpImprimirPrueba(){
+  const G=qrp.geo,cap=qrpCap();
+  const cel=Array.from({length:cap},(_,i)=>`<div class="c" style="border:.2mm solid #000;justify-content:center;font-size:7pt">${i+1}</div>`).join('');
+  qrpVentana(`<div class="sh"><div class="gr">${cel}</div></div>`,'Hoja de prueba',G,'');
+}
+
 async function initPlanillas(){
+  if(document.getElementById('plan-sub-qr')&&document.getElementById('plan-sub-qr').style.display!=='none')qrpInit();
   const rf=document.getElementById('rol-fecha-planilla');if(rf&&!rf.value)rf.value=hoyLocal();
   await cargarPlanillaNombres();
   renderPlanillaTitles();
