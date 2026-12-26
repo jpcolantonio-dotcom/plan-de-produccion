@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.455</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.456</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -411,6 +411,9 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <label style="font-size:13px;color:var(--text2)">Stock al:</label>
     <input type="date" id="pry-fecha" onchange="pryCambio()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
     <button class="btn btn-sm" onclick="document.getElementById('pry-fecha').value=hoyLocal();pryCambio()">Hoy</button>
+    <label style="font-size:13px;color:var(--text2)" title="Fecha hasta la que se proyecta el stock (stock − demanda + producción plan)">Proyectar al:</label>
+    <input type="date" id="pry-proy" onchange="pryProyCambio()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+    <button class="btn btn-sm" onclick="pryProyFin()" title="Proyectar al último día del mes de la fecha de stock">Fin de mes</button>
     <select id="pry-fuente" onchange="pryCambio()" title="De dónde sale el stock" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="deposito">Carga por depósito</option><option value="flexxus">Stock Flexxus</option><option value="manual">Stock manual</option></select>
     <input type="text" id="pry-filtro" placeholder="🔍 Buscar por alias, nombre o código..." oninput="pryRender()" style="min-width:230px;padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
     <button class="btn btn-sm" onclick="pryCambio()"><i class="ti ti-refresh"></i> Actualizar</button>
@@ -13252,8 +13255,35 @@ function pryFmt(n,dec){
 }
 function pryDemandaArea(eid,areaId){const v=pry.demanda[eid+'|'+areaId];return v==null||v===''?null:(parseFloat(String(v).replace(',','.'))||0);}
 function pryOrdenAlias(p){return remOrdenAliasIndex(remAliasLimpio(p.alias===p.nombre?'':p.alias));}
+// ── v4.456: formato Excel (Alias | Producto | Stock | Demanda | Cobertura | Producción plan | Stock Proyección | Demanda mes | % cobertura mes) ──
+const PRY_MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+pry.proyAuto=true;
+function pryFinMes(f){const a=f.split('-').map(Number);const d=new Date(a[0],a[1],0);return a[0]+'-'+String(a[1]).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// Fecha de proyección: la que se escribió, o fin del mes de la fecha de stock ("Fin de mes", por defecto).
+function pryProyInfo(){
+  const el=document.getElementById('pry-proy');
+  const f=(!pry.proyAuto&&el&&el.value)?el.value:pryFinMes(pryFechaSel());
+  const a=f.split('-').map(Number);const sig=new Date(a[0],a[1]-1,a[2]+1);
+  const fs=pryFechaSel().split('-').map(Number);
+  return{fecha:f,txt:String(a[2]).padStart(2,'0')+'/'+String(a[1]).padStart(2,'0'),mes:PRY_MESES[sig.getMonth()],mesCurso:PRY_MESES[fs[1]-1],lProy:pry.proyAuto?'Fin de Mes en curso':'al '+String(a[2]).padStart(2,'0')+'/'+String(a[1]).padStart(2,'0'),lCur:'Mes en curso',lProx:'Mes Próximo'};
+}
+function pryProyCambio(){pry.proyAuto=false;pryRender();}
+function pryProyFin(){pry.proyAuto=true;pryRender();}
+function pryDemMes(eid,aid){const v=pry.demanda[eid+'|m:'+aid];return v==null||v===''?null:(parseFloat(String(v).replace(',','.'))||0);}
+// Colores como en el Excel: cobertura verde si pasa el 150%, ámbar si no llega al 100%; cobertura del mes amarilla desde el 100%.
+function pryCobEst(r){
+  if(r==null)return{t:'—',bg:'',c:'var(--text3)'};
+  const t=Math.round(r*100).toLocaleString('es-AR')+'%';
+  return r>1.5?{t,bg:'#C6EFCE',c:'#006100'}:r<1?{t,bg:'#FFEB9C',c:'#9C5700'}:{t,bg:'',c:'var(--text)'};
+}
+function pryCobMesEst(r){
+  if(r==null)return{t:'—',bg:'',c:'var(--text3)'};
+  const t=Math.round(r*100).toLocaleString('es-AR')+'%';
+  return r>=1?{t,bg:'#FFFF00',c:'#000000'}:{t,bg:'#FFEB9C',c:'#9C5700'};
+}
 function pryRender(){
   const cont=document.getElementById('pry-content');if(!cont)return;
+  const pI=pryProyInfo();{const el=document.getElementById('pry-proy');if(el&&pry.proyAuto)el.value=pI.fecha;}
   const eSel=(document.getElementById('pry-esel')||{}).value||'all';
   const fecha=(document.getElementById('pry-fecha')||{}).value||hoyLocal();
   const q=normTxt((document.getElementById('pry-filtro')||{}).value||'');
@@ -13282,34 +13312,39 @@ function pryRender(){
       let aviso='';
       if(!(sumMix>0))aviso='Esta área no tiene Mix ventas cargado: no se puede repartir la demanda.';
       else if(Math.abs(sumMix-100)>0.5)aviso=`El Mix ventas de esta área suma ${pryFmt(sumMix,1)}% (tendría que dar 100%).`;
+      const dmes=pryDemMes(eid,aid);
+      const TH='text-align:right;padding:5px 10px;white-space:nowrap;background:#EBF1DE;color:#222;font-weight:700;font-size:12.5px';
       const filas=ps.map(p=>{
         const pct=pryPctMix(p);
-        const d=dem!=null&&sumMix>0?dem*pct/100:null;
         const calcU=stock[p.id]==null?null:stock[p.id];
         const ov=pry.manual[pryKeyMan(eid,p.id)];
         const efU=ov!=null?ov:calcU;
         const sk=efU==null?null:efU/kU;
-        const cb=pryCob(sk,d);
         const dtCalc=pryDetalleStock(detE[p.id]);
-        const dt=ov!=null?('cargado a mano'+(dtCalc?' (calculado: '+dtCalc+')':calcU==null?' (sin cálculo)':'')):dtCalc;
-        return `<tr data-pid="${p.id}" data-calc="${calcU==null?'':calcU}" data-det="${remEsc(dtCalc)}"><td style="font-weight:600;white-space:nowrap">${remEsc(p.alias&&p.alias!==p.nombre?p.alias:p.nombre)}${p.alias&&p.alias!==p.nombre?` <span style="font-weight:400;font-size:11px;color:var(--text3)">${remEsc(p.nombre)}</span>`:''}<div class="pry-dl" style="font-weight:400;font-size:11px;color:var(--text3);margin-top:1px;${dt?'':'display:none'}">Stock: ${remEsc(dt)}</div></td>
-          <td style="text-align:right;padding-left:28px;white-space:nowrap"><input type="text" inputmode="decimal" class="pry-si" id="pry-s-${eid}-${p.id}" value="${pryNumIn(sk,dec)}" placeholder="s/d" oninput="pryStockEdit('${eid}','${aid}','${p.id}',this.value)" onchange="pryStockFin('${eid}','${aid}','${p.id}')" title="Stock (${unTxt}). Podés escribirlo a mano." style="width:84px;padding:4px 6px;font-size:13px;text-align:right;border:1.5px solid ${ov!=null?'#b7791f':'var(--border2)'};border-radius:var(--radius);background:var(--bg);color:var(--text)"/><button class="btn btn-sm pry-rs" title="Volver al stock calculado de la carga por depósito" onclick="pryStockReset('${eid}','${aid}','${p.id}')" style="padding:3px 6px;margin-left:4px;opacity:${ov!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td>
-          <td style="text-align:right;padding-left:28px" id="pry-d-${eid}-${p.id}" data-pct="${pct}">${d==null?'—':pryFmt(d,dec)}</td>
-          <td style="text-align:right;padding-left:28px"><input type="text" inputmode="decimal" id="pry-p-${eid}-${p.id}" value="${pry.prod[eid+'|'+p.id]==null?'':pryNumIn(pry.prod[eid+'|'+p.id],dec)}" placeholder="0" oninput="pryProdEdit('${eid}','${aid}','${p.id}',this.value)" title="Producción planificada (${unTxt})" style="width:84px;padding:4px 6px;font-size:13px;text-align:right;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/></td>
-          <td style="text-align:right;padding-left:28px;font-weight:700" id="pry-f-${eid}-${p.id}">—</td>
-          <td style="text-align:right;padding-left:28px;font-weight:700;color:${cb.color}" id="pry-c-${eid}-${p.id}">${cb.txt}</td></tr>`;
+        const al=p.alias&&p.alias!==p.nombre?p.alias:'';
+        const inp='width:84px;padding:3px 6px;font-size:13px;text-align:right;border-radius:var(--radius);background:var(--bg);color:var(--text)';
+        return `<tr data-pid="${p.id}" data-calc="${calcU==null?'':calcU}" data-det="${remEsc(dtCalc)}">
+          <td style="padding:3px 10px;font-weight:700;white-space:nowrap">${remEsc(al)}</td>
+          <td style="padding:3px 10px;white-space:nowrap">${remEsc(p.nombre)}</td>
+          <td style="text-align:right;padding:3px 10px;white-space:nowrap"><input type="text" inputmode="decimal" class="pry-si" id="pry-s-${eid}-${p.id}" value="${pryNumIn(sk,dec)}" placeholder="s/d" oninput="pryStockEdit('${eid}','${aid}','${p.id}',this.value)" onchange="pryStockFin('${eid}','${aid}','${p.id}')" title="Stock (${unTxt}). Podés escribirlo a mano." style="${inp};border:1.5px solid ${ov!=null?'#b7791f':'var(--border2)'}"/><button class="btn btn-sm pry-rs" title="Volver al stock calculado de la carga por depósito" onclick="pryStockReset('${eid}','${aid}','${p.id}')" style="padding:3px 6px;margin-left:4px;opacity:${ov!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td>
+          <td style="text-align:right;padding:3px 10px" id="pry-d-${eid}-${p.id}" data-pct="${pct}">—</td>
+          <td style="text-align:right;padding:3px 10px;font-weight:600" id="pry-c-${eid}-${p.id}">—</td>
+          <td style="text-align:right;padding:3px 10px"><input type="text" inputmode="decimal" id="pry-p-${eid}-${p.id}" value="${pry.prod[eid+'|'+p.id]==null?'':pryNumIn(pry.prod[eid+'|'+p.id],dec)}" placeholder="0" oninput="pryProdEdit('${eid}','${aid}','${p.id}',this.value)" title="Producción planificada (${unTxt})" style="${inp};border:1.5px solid var(--border2)"/></td>
+          <td style="text-align:right;padding:3px 10px;font-weight:700" id="pry-f-${eid}-${p.id}">—</td>
+          <td style="text-align:right;padding:3px 10px" id="pry-m-${eid}-${p.id}">—</td>
+          <td style="text-align:right;padding:3px 10px;font-weight:600" id="pry-k-${eid}-${p.id}">—</td></tr>`;
       }).join('');
-      const totStock=ps.reduce((acc,p)=>{const o=pry.manual[pryKeyMan(eid,p.id)];return acc+((o!=null?o:stock[p.id])||0);},0)/kU;
-      const totDem=dem!=null&&sumMix>0?ps.reduce((acc,p)=>acc+dem*pryPctMix(p)/100,0):null;
-      h+=`<div class="grid-card" style="margin-bottom:12px;overflow-x:auto" data-eid="${eid}" data-aid="${aid}" data-dec="${dec}" data-ku="${kU}">
+      const DIN='width:90px;padding:5px 8px;font-size:14px;font-weight:700;text-align:right;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
+      h+=`<div class="grid-card" style="margin-bottom:12px;overflow-x:auto" data-eid="${eid}" data-aid="${aid}" data-dec="${dec}" data-ku="${kU}" data-un="${unTxt}">
         <div style="padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div style="font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px"><i class="ti ti-chart-arrows-vertical" style="font-size:14px"></i> ${remEsc(a.nombre)}</div>
-          <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)">Demanda estimada del área:
-            <input type="text" inputmode="decimal" value="${dem==null?'':String(dem).replace('.',',')}" placeholder="0" oninput="pryDemanda('${eid}','${aid}',this.value)" style="width:90px;padding:5px 8px;font-size:14px;font-weight:700;text-align:right;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/> ${unTxt}</div>
+          <div style="font-size:13px;font-weight:700;color:#1F3864;text-transform:uppercase;letter-spacing:.5px"><i class="ti ti-chart-arrows-vertical" style="font-size:14px"></i> ${remEsc(e.nombre)} — ${remEsc(a.nombre)} <span style="font-weight:400;text-transform:none">(${unTxt})</span></div>
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text2)">
+            <span>Demanda ${pI.lCur} (${pI.mesCurso}) del área: <input type="text" inputmode="decimal" value="${dem==null?'':String(dem).replace('.',',')}" placeholder="0" oninput="pryDemanda('${eid}','${aid}',this.value)" style="${DIN}"/> ${unTxt}</span>
+            <span>Demanda ${pI.lProx} (${pI.mes}): <input type="text" inputmode="decimal" value="${dmes==null?'':String(dmes).replace('.',',')}" placeholder="0" oninput="pryDemandaMes('${eid}','${aid}',this.value)" style="${DIN}"/> ${unTxt}</span></div>
         </div>
         ${aviso?`<div style="padding:0 12px 8px;font-size:12px;color:var(--amber)"><i class="ti ti-alert-triangle"></i> ${remEsc(aviso)}</div>`:''}
-        <table class="ptbl" style="width:auto;min-width:620px"><thead><tr><th>Producto</th><th style="text-align:right;padding-left:28px;white-space:nowrap">Stock al ${fTxt} (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap">Demanda (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap" title="Producción planificada: se suma al stock">Producción plan (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap" title="Stock − demanda + producción plan">Queda al final (${un==='u'?'u':'doc'})</th><th style="text-align:right;padding-left:28px;white-space:nowrap" title="(Stock + producción plan) ÷ demanda">% de la demanda cubierto</th></tr></thead>
-        <tbody>${filas}<tr style="background:var(--bg2)"><td style="font-weight:700">Total ${remEsc(a.nombre)}</td><td style="text-align:right;padding-left:28px;padding-right:38px;font-weight:700" id="pry-st-${eid}-${aid}">${pryFmt(totStock,dec)}</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-dt-${eid}-${aid}">${totDem==null?'—':pryFmt(totDem,dec)}</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-pt-${eid}-${aid}">—</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-ft-${eid}-${aid}">—</td><td style="text-align:right;padding-left:28px;font-weight:700" id="pry-ct-${eid}-${aid}">—</td></tr></tbody></table></div>`;
+        <table class="ptbl" style="width:auto;min-width:900px;border-collapse:collapse"><thead><tr><th style="${TH};text-align:left">Alias</th><th style="${TH};text-align:left">Producto</th><th style="${TH}">Stock</th><th style="${TH}" title="Demanda del mes en curso (${pI.mesCurso})">Demanda ${pI.lCur}</th><th style="${TH}" title="Stock ÷ demanda">Cobertura</th><th style="${TH}" title="Producción planificada: se suma al stock">Producción plan</th><th style="${TH}" title="Stock − demanda + producción plan, a la fecha de proyección">Stock Proy ${pI.lProy}</th><th style="${TH}" title="Demanda de ${pI.mes}">Demanda ${pI.lProx}</th><th style="${TH}" title="Stock proyectado ÷ demanda de ${pI.mes}">% cobertura ${pI.lProx}</th></tr></thead>
+        <tbody>${filas}<tr style="color:#2F5FB3;font-weight:700"><td></td><td style="padding:5px 10px">Total ${remEsc(a.nombre)}</td><td style="text-align:right;padding:5px 10px" id="pry-st-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-dt-${eid}-${aid}">—</td><td></td><td style="text-align:right;padding:5px 10px" id="pry-pt-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-ft-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-mt-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-kt-${eid}-${aid}">—</td></tr></tbody></table></div>`;
     });
   });
   cont.innerHTML=h||'<div class="empty"><i class="ti ti-search"></i> No hay productos para mostrar.</div>';
@@ -13318,36 +13353,45 @@ function pryRender(){
 // Recalcula una tarjeta (stock efectivo = escrito a mano o calculado, demanda, % cubierto y totales) sin redibujarla, para no perder el foco.
 function pryRecalc(eid,aid){
   const card=document.querySelector(`#pry-content [data-eid="${eid}"][data-aid="${aid}"]`);if(!card)return;
-  const dem=pryDemandaArea(eid,aid);
-  const dec=parseInt(card.getAttribute('data-dec'))||0,kU=parseFloat(card.getAttribute('data-ku'))||1;
-  let sum=0,totD=0,totS=0,totP=0,hayS=false,hayP=false;
-  const colorFin=v=>v<0?'#c0392b':'var(--text)';
+  const dem=pryDemandaArea(eid,aid),dmes=pryDemMes(eid,aid);
+  const dec=parseInt(card.getAttribute('data-dec'))||0,kU=parseFloat(card.getAttribute('data-ku'))||1,unTxt=card.getAttribute('data-un')||'';
+  const put=(el,txt,bg,col)=>{if(!el)return;el.textContent=txt;el.style.background=bg||'';el.style.color=col||'';};
+  let sum=0,totD=0,totM=0,totS=0,totP=0,hayS=false,hayP=false;
   card.querySelectorAll('tr[data-pid]').forEach(tr=>{
     const pid=tr.getAttribute('data-pid');
     const td=document.getElementById(`pry-d-${eid}-${pid}`);
     const pct=parseFloat(td.getAttribute('data-pct'))||0;sum+=pct;
     const d=dem==null?null:dem*pct/100;td.textContent=d==null?'—':pryFmt(d,dec);if(d!=null)totD+=d;
+    const m=dmes==null?null:dmes*pct/100;if(m!=null)totM+=m;
+    put(document.getElementById(`pry-m-${eid}-${pid}`),m==null?'—':pryFmt(m,dec));
     const cs=tr.getAttribute('data-calc');const calcU=cs===''?null:parseFloat(cs);
     const ov=pry.manual[pryKeyMan(eid,pid)];
     const efU=ov!=null?ov:calcU;
     const sk=efU==null?null:efU/kU;if(efU!=null){totS+=efU;hayS=true;}
     const pr=pry.prod[eid+'|'+pid];if(pr!=null){totP+=pr;hayP=true;}
-    const disp=sk==null&&pr==null?null:(sk||0)+(pr||0);
-    const cb=pryCob(disp,d);const ce=document.getElementById(`pry-c-${eid}-${pid}`);if(ce){ce.textContent=cb.txt;ce.style.color=cb.color;}
-    const fe=document.getElementById(`pry-f-${eid}-${pid}`);
-    if(fe){const fin=disp==null?null:disp-(d||0);fe.textContent=fin==null?'s/d':pryFmt(fin,dec);fe.style.color=fin==null?'var(--text3)':colorFin(fin);}
-    const inp=document.getElementById(`pry-s-${eid}-${pid}`);if(inp)inp.style.borderColor=ov!=null?'#b7791f':'var(--border2)';
+    // Cobertura = stock ÷ demanda
+    const cb=d>0?(sk==null?{t:'s/d',bg:'',c:'var(--text3)'}:pryCobEst(sk/d)):pryCobEst(null);
+    put(document.getElementById(`pry-c-${eid}-${pid}`),cb.t,cb.bg,cb.c);
+    // Stock Proyección = stock − demanda + producción plan
+    const proy=sk==null&&pr==null?null:(sk||0)-(d||0)+(pr||0);
+    put(document.getElementById(`pry-f-${eid}-${pid}`),proy==null?'s/d':pryFmt(proy,dec),'',proy==null?'var(--text3)':proy<0?'#c0392b':'var(--text)');
+    const ck=m>0&&proy!=null?pryCobMesEst(proy/m):pryCobMesEst(null);
+    put(document.getElementById(`pry-k-${eid}-${pid}`),ck.t,ck.bg,ck.c);
+    const inp=document.getElementById(`pry-s-${eid}-${pid}`);
+    if(inp){inp.style.borderColor=ov!=null?'#b7791f':'var(--border2)';
+      const dc=tr.getAttribute('data-det')||'';const t=ov!=null?('cargado a mano'+(dc?' (calculado: '+dc+')':calcU==null?' (sin cálculo)':'')):dc;
+      inp.title='Stock ('+unTxt+'). Podés escribirlo a mano.'+(t?'\nStock: '+t:'');}
     const rb=tr.querySelector('.pry-rs');if(rb)rb.style.opacity=ov!=null?1:.35;
-    const dl=tr.querySelector('.pry-dl');
-    if(dl){const dc=tr.getAttribute('data-det')||'';const t=ov!=null?('cargado a mano'+(dc?' (calculado: '+dc+')':calcU==null?' (sin cálculo)':'')):dc;dl.textContent=t?'Stock: '+t:'';dl.style.display=t?'':'none';}
   });
-  const sumOk=dem!=null&&sum>0;
-  const te=document.getElementById(`pry-dt-${eid}-${aid}`);if(te)te.textContent=sumOk?pryFmt(totD,dec):'—';
-  const ts=document.getElementById(`pry-st-${eid}-${aid}`);if(ts)ts.textContent=pryFmt(totS/kU,dec);
-  const tp=document.getElementById(`pry-pt-${eid}-${aid}`);if(tp)tp.textContent=hayP?pryFmt(totP,dec):'—';
-  const dispT=(hayS||hayP)?totS/kU+totP:null;
-  const tf=document.getElementById(`pry-ft-${eid}-${aid}`);if(tf){const fin=dispT==null?null:dispT-(sumOk?totD:0);tf.textContent=fin==null?'s/d':pryFmt(fin,dec);tf.style.color=fin==null?'var(--text3)':colorFin(fin);}
-  const ct=document.getElementById(`pry-ct-${eid}-${aid}`);if(ct){const cb=pryCob(dispT,sumOk?totD:null);ct.textContent=cb.txt;ct.style.color=cb.color;}
+  const sumOk=dem!=null&&sum>0,sumM=dmes!=null&&sum>0;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  set(`pry-st-${eid}-${aid}`,hayS?pryFmt(totS/kU,dec):'—');
+  set(`pry-dt-${eid}-${aid}`,sumOk?pryFmt(totD,dec):'—');
+  set(`pry-pt-${eid}-${aid}`,hayP?pryFmt(totP,dec):'—');
+  set(`pry-mt-${eid}-${aid}`,sumM?pryFmt(totM,dec):'—');
+  const proyT=(hayS||hayP)?totS/kU-(sumOk?totD:0)+totP:null;
+  const tf=document.getElementById(`pry-ft-${eid}-${aid}`);if(tf){tf.textContent=proyT==null?'s/d':pryFmt(proyT,dec);tf.style.color=proyT!=null&&proyT<0?'#c0392b':'';}
+  set(`pry-kt-${eid}-${aid}`,sumM&&totM>0&&proyT!=null?Math.round(proyT/totM*100).toLocaleString('es-AR')+'%':'—');
 }
 // Producción plan de un producto: se suma al stock. Vacío = sin producción.
 function pryProdEdit(eid,aid,pid,val){
@@ -13361,6 +13405,13 @@ function pryProdEdit(eid,aid,pid,val){
 function pryDemanda(eid,aid,val){
   const t=String(val).trim();
   if(t==='')delete pry.demanda[eid+'|'+aid];else pry.demanda[eid+'|'+aid]=t;
+  pryGuardarDemanda();
+  pryRecalc(eid,aid);
+}
+// Demanda del mes siguiente (o del mes de la fecha de proyección) del área.
+function pryDemandaMes(eid,aid,val){
+  const t=String(val).trim();
+  if(t==='')delete pry.demanda[eid+'|m:'+aid];else pry.demanda[eid+'|m:'+aid]=t;
   pryGuardarDemanda();
   pryRecalc(eid,aid);
 }
@@ -13399,6 +13450,7 @@ function pryResetTodo(){
 function pryDatosAreas(){
   const eSel=(document.getElementById('pry-esel')||{}).value||'all';
   const todos=pryProductosFinales();
+  const info=pryProyInfo();
   const out=[];
   st.E.filter(e=>eSel==='all'||String(e.id)===String(eSel)).forEach(e=>{
     const eid=String(e.id);
@@ -13412,21 +13464,24 @@ function pryDatosAreas(){
       const ps=[...todosArea].sort((x,y)=>(pryOrdenAlias(x)-pryOrdenAlias(y))||String(x.alias||x.nombre).localeCompare(String(y.alias||y.nombre),'es',{numeric:true}));
       const sumMix=todosArea.reduce((acc,p)=>acc+pryPctMix(p),0);
       const un=pryUnidadArea(a.nombre,todosArea),kU=un==='u'?1:12,dec=un==='u'?0:1;
-      const dem=pryDemandaArea(eid,aid);
+      const dem=pryDemandaArea(eid,aid),dmes=pryDemMes(eid,aid);
       const filas=ps.map(p=>{
-        const d=dem!=null&&sumMix>0?dem*pryPctMix(p)/100:null;
+        const pc=pryPctMix(p);
+        const d=dem!=null&&sumMix>0?dem*pc/100:null;
+        const m=dmes!=null&&sumMix>0?dmes*pc/100:null;
         const ov=pry.manual[pryKeyMan(eid,p.id)];
         const efU=ov!=null?ov:(stock[p.id]==null?null:stock[p.id]);
         const sk=efU==null?null:efU/kU;
         const pr=pry.prod[eid+'|'+p.id];const prv=pr==null?null:pr;
-        const disp=sk==null&&prv==null?null:(sk||0)+(prv||0);
-        return{alias:p.alias&&p.alias!==p.nombre?p.alias:'',nombre:p.nombre,codigo:p.codigo||'',sk,d,pr:prv,fin:disp==null?null:disp-(d||0),cov:disp!=null&&d>0?disp/d:null};
+        const proy=sk==null&&prv==null?null:(sk||0)-(d||0)+(prv||0);
+        return{alias:p.alias&&p.alias!==p.nombre?p.alias:'',nombre:p.nombre,codigo:p.codigo||'',sk,d,pr:prv,proy,m,
+          cob:d>0&&sk!=null?sk/d:null,cobM:m>0&&proy!=null?proy/m:null};
       });
-      let tS=0,tD=0,tP=0,hayS=false,hayP=false,hayD=false;
-      filas.forEach(f=>{if(f.sk!=null){tS+=f.sk;hayS=true;}if(f.d!=null){tD+=f.d;hayD=true;}if(f.pr!=null){tP+=f.pr;hayP=true;}});
-      const disp=(hayS||hayP)?tS+tP:null;
-      out.push({key:eid+'|'+aid,empresa:e.nombre,area:a.nombre,un,dec,dem,filas,
-        tot:{sk:hayS?tS:null,d:hayD?tD:null,pr:hayP?tP:null,fin:disp==null?null:disp-(hayD?tD:0),cov:disp!=null&&hayD&&tD>0?disp/tD:null,hayS,hayP}});
+      let tS=0,tD=0,tP=0,tM=0,hayS=false,hayP=false,hayD=false,hayM=false;
+      filas.forEach(f=>{if(f.sk!=null){tS+=f.sk;hayS=true;}if(f.d!=null){tD+=f.d;hayD=true;}if(f.pr!=null){tP+=f.pr;hayP=true;}if(f.m!=null){tM+=f.m;hayM=true;}});
+      const proyT=(hayS||hayP)?tS+tP-(hayD?tD:0):null;
+      out.push({key:eid+'|'+aid,empresa:e.nombre,area:a.nombre,un,dec,dem,dmes,filas,info,
+        tot:{sk:hayS?tS:null,d:hayD?tD:null,pr:hayP?tP:null,proy:proyT,m:hayM?tM:null,cobM:proyT!=null&&hayM&&tM>0?proyT/tM:null}});
     });
   });
   return out;
@@ -13463,49 +13518,65 @@ async function pryExpHacer(fmt){
 }
 function pryFechaTxt(){const f=pryFechaSel();return f.split('-').reverse().join('/');}
 function pryFuenteTxt(){const s=document.getElementById('pry-fuente');return s&&s.options[s.selectedIndex]?s.options[s.selectedIndex].text:'';}
-async function pryExcel(sel){
-  if(!window.XLSX){
-    try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
-    catch(e){alert('No pude cargar el generador de Excel. Revisá la conexión e intentá de nuevo.');return;}
+// Excel con colores: usa xlsx-js-style (igual a SheetJS pero escribe estilos). Si no se puede bajar, usa SheetJS común (sin colores).
+async function pryCargarXlsx(){
+  if(pry.xlsxEstilos&&window.XLSX)return true;
+  const cargar=u=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=u;sc.onload=res;sc.onerror=()=>rej(new Error(u));document.head.appendChild(sc);});
+  for(const u of ['https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js','https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js']){
+    try{await cargar(u);if(window.XLSX){pry.xlsxEstilos=true;return true;}}catch(e){}
   }
-  const X=window.XLSX;
-  const aoa=[['PROYECCIÓN — stock al '+pryFechaTxt()+' ('+pryFuenteTxt()+')'],['Stock − demanda + producción plan = queda al final. En docenas; burritos y pizzetas en unidades.'],[]];
-  const marcas=[]; // celdas con fórmula: {r (1-based), tipo}
-  const fmtNum=[];
+  if(!window.XLSX){try{await cargar('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');}catch(e){return false;}}
+  return !!window.XLSX;
+}
+async function pryExcel(sel){
+  if(!(await pryCargarXlsx())){alert('No pude cargar el generador de Excel. Revisá la conexión e intentá de nuevo.');return;}
+  const X=window.XLSX,est=!!pry.xlsxEstilos;
+  const I=sel[0].info;
+  const aoa=[['PROYECCIÓN — stock al '+pryFechaTxt()+' ('+pryFuenteTxt()+') · proyectado al '+I.txt],['Stock Proy = stock − demanda + producción plan (proyectado al '+I.txt+'). Cobertura = stock ÷ demanda. En docenas; burritos y pizzetas en unidades.'],[]];
+  const cel=[]; // {r,c,...} formulas y estilos
+  const filasInfo=[];
+  const H=['Código','Alias','Producto','Stock','Demanda '+I.lCur,'Cobertura','Producción plan','Stock Proy '+I.lProy,'Demanda '+I.lProx,'% cobertura '+I.lProx];
   sel.forEach(g=>{
-    aoa.push([g.empresa+' — '+g.area+' ('+(g.un==='u'?'unidades':'docenas')+')'+(g.dem!=null?' · Demanda estimada del área: '+g.dem:'')]);
-    aoa.push(['Código','Alias','Producto','Stock','Demanda','Producción plan','Queda al final','% de la demanda cubierto']);
+    aoa.push([g.empresa+' — '+g.area+' ('+(g.un==='u'?'unidades':'docenas')+')'+(g.dem!=null?' · Demanda '+I.lCur+' ('+I.mesCurso+') del área: '+g.dem:'')+(g.dmes!=null?' · Demanda '+I.lProx+' ('+I.mes+') del área: '+g.dmes:'')]);
+    filasInfo.push({r:aoa.length,tipo:'titulo'});
+    aoa.push(H);filasInfo.push({r:aoa.length,tipo:'head'});
     const r0=aoa.length+1;
     g.filas.forEach(f=>{
-      aoa.push([f.codigo,f.alias,f.nombre,f.sk==null?'':f.sk,f.d==null?'':f.d,f.pr==null?'':f.pr,f.fin==null?'s/d':f.fin,f.cov==null?(f.fin==null?'s/d':''):f.cov]);
-      marcas.push({r:aoa.length,f});
+      aoa.push([f.codigo,f.alias,f.nombre,f.sk==null?'':f.sk,f.d==null?'':f.d,'',f.pr==null?'':f.pr,'',f.m==null?'':f.m,'']);
+      filasInfo.push({r:aoa.length,tipo:'fila',f,dec:g.dec});
     });
-    const r1=aoa.length;
-    const t=g.tot;
-    aoa.push(['','','Total '+g.area,t.sk==null?'':t.sk,t.d==null?'':t.d,t.pr==null?'':t.pr,t.fin==null?'s/d':t.fin,t.cov==null?'':t.cov]);
-    marcas.push({r:aoa.length,tot:true,r0,r1,t,dec:g.dec});
-    fmtNum.push({r0,r1:aoa.length,dec:g.dec});
+    const r1=aoa.length,t=g.tot;
+    aoa.push(['','','Total '+g.area,t.sk==null?'':t.sk,t.d==null?'':t.d,'',t.pr==null?'':t.pr,'',t.m==null?'':t.m,'']);
+    filasInfo.push({r:aoa.length,tipo:'total',t,r0,r1,dec:g.dec});
     aoa.push([]);
   });
   const ws=X.utils.aoa_to_sheet(aoa);
-  marcas.forEach(m=>{
+  const S=(o)=>est?o:undefined;
+  const fillS=(bg,col,bold)=>S({fill:{patternType:'solid',fgColor:{rgb:'FF'+bg}},font:{color:{rgb:'FF'+col},bold:!!bold,name:'Arial',sz:10},alignment:{horizontal:'right'}});
+  const num=(c,r,v,f,dec,sty)=>{ws[c+r]={t:'n',v,f,z:dec?'#,##0.0':'#,##0'};if(sty)ws[c+r].s=sty;};
+  filasInfo.forEach(m=>{
     const r=m.r;
-    if(m.tot){
-      const t=m.t;
-      if(t.sk!=null)ws['D'+r]={t:'n',f:`SUM(D${m.r0}:D${m.r1})`,v:t.sk};
-      if(t.d!=null)ws['E'+r]={t:'n',f:`SUM(E${m.r0}:E${m.r1})`,v:t.d};
-      if(t.pr!=null)ws['F'+r]={t:'n',f:`SUM(F${m.r0}:F${m.r1})`,v:t.pr};
-      if(t.fin!=null)ws['G'+r]={t:'n',f:`D${r}-E${r}+F${r}`,v:t.fin};
-      if(t.cov!=null)ws['H'+r]={t:'n',f:`(D${r}+F${r})/E${r}`,v:t.cov};
-    }else{
+    if(m.tipo==='titulo'){if(est&&ws['A'+r])ws['A'+r].s={font:{bold:true,color:{rgb:'FF1F3864'},name:'Arial',sz:11}};}
+    else if(m.tipo==='head'){
+      if(est)'ABCDEFGHIJ'.split('').forEach((c,i)=>{if(ws[c+r])ws[c+r].s={fill:{patternType:'solid',fgColor:{rgb:'FFEBF1DE'}},font:{bold:true,name:'Arial',sz:10},alignment:{horizontal:i<3?'left':'center',wrapText:true}};});
+    }else if(m.tipo==='fila'){
       const f=m.f;
-      if(f.fin!=null)ws['G'+r]={t:'n',f:`D${r}-E${r}+F${r}`,v:f.fin};
-      if(f.cov!=null)ws['H'+r]={t:'n',f:`(D${r}+F${r})/E${r}`,v:f.cov};
+      if(f.d!=null&&f.sk!=null){const e=pryCobEst(f.cob);const sty=e.bg?fillS(e.bg.replace('#',''),e.c.replace('#',''),false):undefined;ws['F'+r]={t:'n',v:f.cob,f:`IF(E${r}>0,D${r}/E${r},"")`,z:'0%'};if(est&&sty)ws['F'+r].s=sty;}
+      if(f.proy!=null)num('H',r,f.proy,`D${r}-E${r}+G${r}`,m.dec);else ws['H'+r]={t:'s',v:'s/d'};
+      if(f.cobM!=null){const e=pryCobMesEst(f.cobM);ws['J'+r]={t:'n',v:f.cobM,f:`IF(I${r}>0,H${r}/I${r},"")`,z:'0%'};if(est&&e.bg)ws['J'+r].s=fillS(e.bg.replace('#',''),e.c.replace('#',''),false);}
+      ['D','E','G','I'].forEach(c=>{const x=ws[c+r];if(x&&x.t==='n')x.z=m.dec?'#,##0.0':'#,##0';});
+    }else if(m.tipo==='total'){
+      const t=m.t,{r0,r1}=m;
+      if(t.sk!=null)num('D',r,t.sk,`SUM(D${r0}:D${r1})`,m.dec);
+      if(t.d!=null)num('E',r,t.d,`SUM(E${r0}:E${r1})`,m.dec);
+      if(t.pr!=null)num('G',r,t.pr,`SUM(G${r0}:G${r1})`,m.dec);
+      if(t.proy!=null)num('H',r,t.proy,`D${r}-E${r}+G${r}`,m.dec);
+      if(t.m!=null)num('I',r,t.m,`SUM(I${r0}:I${r1})`,m.dec);
+      if(t.cobM!=null)ws['J'+r]={t:'n',v:t.cobM,f:`IF(I${r}>0,H${r}/I${r},"")`,z:'0%'};
+      if(est)'ABCDEFGHIJ'.split('').forEach(c=>{if(!ws[c+r])ws[c+r]={t:'s',v:''};ws[c+r].s={font:{bold:true,color:{rgb:'FF4472C4'},name:'Arial',sz:10},alignment:{horizontal:c==='C'?'left':'right'}};});
     }
-    ws['H'+r]&&ws['H'+r].t==='n'&&(ws['H'+r].z='0%');
   });
-  fmtNum.forEach(x=>{for(let r=x.r0;r<=x.r1;r++){['D','E','F','G'].forEach(c=>{const cel=ws[c+r];if(cel&&cel.t==='n')cel.z=x.dec?'#,##0.0':'#,##0';});}});
-  ws['!cols']=[{wch:11},{wch:9},{wch:56},{wch:11},{wch:11},{wch:15},{wch:15},{wch:22}];
+  ws['!cols']=[{wch:11},{wch:9},{wch:56},{wch:11},{wch:15},{wch:11},{wch:15},{wch:19},{wch:15},{wch:17}];
   const wb=X.utils.book_new();
   X.utils.book_append_sheet(wb,ws,'Proyección');
   X.writeFile(wb,`proyeccion_${pryFechaSel()}.xlsx`);
@@ -13514,35 +13585,35 @@ function pryImprimir(sel){
   const f1=(n,dec)=>n==null?'—':Number(n).toLocaleString('es-AR',{maximumFractionDigits:dec});
   const ahora=new Date(),p2=n=>String(n).padStart(2,'0');
   const impr=`${p2(ahora.getDate())}/${p2(ahora.getMonth()+1)}/${ahora.getFullYear()} ${p2(ahora.getHours())}:${p2(ahora.getMinutes())}`;
-  const finTd=(v,dec)=>v==null?'<td class="n" style="color:#888">s/d</td>':`<td class="n b" style="${v<0?'color:#c0392b':''}">${f1(v,dec)}</td>`;
-  const covTd=v=>v==null?'<td class="n" style="color:#888">—</td>':`<td class="n b" style="color:${v>=1?'#1a8a4a':v>=.5?'#b7791f':'#c0392b'}">${Math.round(v*100).toLocaleString('es-AR')}%</td>`;
+  const I=sel[0].info;
+  const celdaEst=(e)=>`<td class="n b" style="${e.bg?'background:'+e.bg+';':''}color:${e.c.indexOf('var')===0?'#111':e.c}">${e.t}</td>`;
+  const proyTd=(v,dec)=>v==null?'<td class="n" style="color:#888">s/d</td>':`<td class="n b" style="${v<0?'color:#c0392b':''}">${f1(v,dec)}</td>`;
   const bloques=sel.map(g=>{
-    const u=g.un==='u'?'u':'doc';
-    const filas=g.filas.map(f=>`<tr><td class="nom"><b>${remEsc(f.alias||f.nombre)}</b>${f.alias?' <span class="sub">'+remEsc(f.nombre)+'</span>':''}</td><td class="n">${f.sk==null?'<span style="color:#888">s/d</span>':f1(f.sk,g.dec)}</td><td class="n">${f1(f.d,g.dec)}</td><td class="n">${f.pr==null?'':f1(f.pr,g.dec)}</td>${finTd(f.fin,g.dec)}${covTd(f.cov)}</tr>`).join('');
+    const filas=g.filas.map(f=>`<tr><td class="al">${remEsc(f.alias)}</td><td class="nom">${remEsc(f.nombre)}</td><td class="n">${f.sk==null?'<span style="color:#888">s/d</span>':f1(f.sk,g.dec)}</td><td class="n">${f1(f.d,g.dec)}</td>${celdaEst(f.d>0&&f.sk!=null?pryCobEst(f.cob):pryCobEst(null))}<td class="n">${f.pr==null?'':f1(f.pr,g.dec)}</td>${proyTd(f.proy,g.dec)}<td class="n">${f1(f.m,g.dec)}</td>${celdaEst(pryCobMesEst(f.cobM))}</tr>`).join('');
     const t=g.tot;
-    return `<div class="blk"><h2>${remEsc(g.area)} <span class="sub">${remEsc(g.empresa)}${g.dem!=null?' · Demanda estimada del área: '+f1(g.dem,g.dec)+' '+(g.un==='u'?'unidades':'docenas'):''}</span></h2>
-    <table><thead><tr><th class="nom">Producto</th><th class="n">Stock (${u})</th><th class="n">Demanda (${u})</th><th class="n">Prod. plan (${u})</th><th class="n">Queda al final (${u})</th><th class="n">% cubierto</th></tr></thead>
-    <tbody>${filas}<tr class="tot"><td class="nom">Total ${remEsc(g.area)}</td><td class="n">${f1(t.sk,g.dec)}</td><td class="n">${f1(t.d,g.dec)}</td><td class="n">${t.pr==null?'':f1(t.pr,g.dec)}</td>${finTd(t.fin,g.dec)}${covTd(t.cov)}</tr></tbody></table></div>`;
+    return `<div class="blk"><h2>${remEsc(g.empresa)} — ${remEsc(g.area)} <span class="sub">(${g.un==='u'?'unidades':'docenas'})${g.dem!=null?' · Demanda '+I.lCur+' del área: '+f1(g.dem,g.dec):''}${g.dmes!=null?' · Demanda '+I.lProx+' del área: '+f1(g.dmes,g.dec):''}</span></h2>
+    <table><thead><tr><th class="al">Alias</th><th>Producto</th><th class="n">Stock</th><th class="n">Demanda ${I.lCur}</th><th class="n">Cobertura</th><th class="n">Prod. plan</th><th class="n">Stock Proy ${I.lProy}</th><th class="n">Demanda ${I.lProx}</th><th class="n">% cobertura ${I.lProx}</th></tr></thead>
+    <tbody>${filas}<tr class="tot"><td></td><td>Total ${remEsc(g.area)}</td><td class="n">${f1(t.sk,g.dec)}</td><td class="n">${f1(t.d,g.dec)}</td><td></td><td class="n">${t.pr==null?'':f1(t.pr,g.dec)}</td>${proyTd(t.proy,g.dec)}<td class="n">${f1(t.m,g.dec)}</td><td class="n">${t.cobM==null?'—':Math.round(t.cobM*100).toLocaleString('es-AR')+'%'}</td></tr></tbody></table></div>`;
   }).join('');
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Proyección — ${pryFechaTxt()}</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:Arial,sans-serif;padding:8mm;font-size:10pt;color:#111}
+    body{font-family:Arial,sans-serif;padding:8mm;font-size:9pt;color:#111}
     h1{font-size:15pt;margin-bottom:2px}
-    .meta{font-size:9pt;color:#555;margin-bottom:10px}
+    .meta{font-size:8.5pt;color:#555;margin-bottom:10px}
     .blk{margin-bottom:12px;page-break-inside:avoid}
-    h2{font-size:11.5pt;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
-    .sub{font-weight:400;font-size:8.5pt;color:#777;text-transform:none;letter-spacing:0}
+    h2{font-size:11pt;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px;color:#1F3864}
+    .sub{font-weight:400;font-size:8.5pt;color:#555;text-transform:none;letter-spacing:0}
     table{width:100%;border-collapse:collapse}
-    th{text-align:left;padding:3px 6px;font-size:9pt;border-bottom:2px solid #333;background:#f3f3f1}
-    td{padding:3px 6px;border-bottom:1px solid #ddd;font-size:10pt}
-    .n{text-align:right;white-space:nowrap}.b{font-weight:700}
-    .nom{width:38%}
-    tr.tot td{font-weight:700;border-top:2px solid #333;background:#f3f3f1}
-    @media print{@page{size:A4 portrait;margin:8mm}body{padding:0}}
+    th{text-align:left;padding:3px 5px;font-size:8.5pt;border-bottom:1px solid #999;background:#EBF1DE}
+    td{padding:2px 5px;border-bottom:1px solid #e3e3e3;font-size:9pt}
+    .n{text-align:right;white-space:nowrap}th.n{text-align:right}.b{font-weight:700}
+    .al{font-weight:700;white-space:nowrap}
+    tr.tot td{font-weight:700;color:#2F5FB3;border-top:1px solid #999}
+    @media print{@page{size:A4 landscape;margin:8mm}body{padding:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   </style></head><body>
     <h1>PROYECCIÓN</h1>
-    <div class="meta">Stock al ${pryFechaTxt()} (${remEsc(pryFuenteTxt())}) · Queda al final = stock − demanda + producción plan · % cubierto = (stock + producción) ÷ demanda · En docenas; burritos y pizzetas en unidades · Impreso: ${impr}</div>
+    <div class="meta">Stock al ${pryFechaTxt()} (${remEsc(pryFuenteTxt())}) · Proyectado al ${I.txt} · Stock Proy = stock − demanda + producción plan · Cobertura = stock ÷ demanda · En docenas; burritos y pizzetas en unidades · Impreso: ${impr}</div>
     ${bloques}
     <script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script>
   </body></html>`;
