@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.456</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.458</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -12139,11 +12139,17 @@ async function guardarMix(){
     for(const p of mixProductosValidos()){
       const area=st.A.find(x=>x.id===p.area_id)?.nombre||'SA';
       const pid=mixPid(p.empresa_id,area,p.nombre);
-      if(!(pid in mixDraft)||mixDraft[pid]==='')continue;
-      const porcentaje=parseFloat(mixDraft[pid])||0;
+      if(!(pid in mixDraft))continue;
       const existing=mixData.find(x=>x.empresa_id===p.empresa_id&&x.area===area&&x.producto===p.nombre);
+      // v4.458: un casillero que se BORRA (queda vacío) tiene que borrar también lo guardado; antes se salteaba y el valor viejo volvía.
+      if(mixDraft[pid]===''){
+        if(existing){await del('mix_ventas',existing.id);mixData.splice(mixData.indexOf(existing),1);}
+        continue;
+      }
+      const porcentaje=parseFloat(mixDraft[pid])||0;
       if(existing){
-        await fetch(`${SB}/rest/v1/mix_ventas?id=eq.${existing.id}`,{method:'PATCH',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify({porcentaje,updated_at:new Date().toISOString()})});
+        const rp=await fetch(`${SB}/rest/v1/mix_ventas?id=eq.${existing.id}`,{method:'PATCH',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify({porcentaje,updated_at:new Date().toISOString()})});
+        if(!rp.ok)throw new Error(await rp.text());
         existing.porcentaje=porcentaje;
       } else {
         const res=await ins('mix_ventas',{empresa_id:p.empresa_id,area,producto:p.nombre,porcentaje});
@@ -13313,7 +13319,7 @@ function pryRender(){
       if(!(sumMix>0))aviso='Esta área no tiene Mix ventas cargado: no se puede repartir la demanda.';
       else if(Math.abs(sumMix-100)>0.5)aviso=`El Mix ventas de esta área suma ${pryFmt(sumMix,1)}% (tendría que dar 100%).`;
       const dmes=pryDemMes(eid,aid);
-      const TH='text-align:right;padding:5px 10px;white-space:nowrap;background:#EBF1DE;color:#222;font-weight:700;font-size:12.5px';
+      const TH='text-align:right;padding:5px 7px;background:#EBF1DE;color:#222;font-weight:700;font-size:12px;line-height:1.2;vertical-align:bottom;white-space:normal;max-width:110px';
       const filas=ps.map(p=>{
         const pct=pryPctMix(p);
         const calcU=stock[p.id]==null?null:stock[p.id];
@@ -13322,17 +13328,17 @@ function pryRender(){
         const sk=efU==null?null:efU/kU;
         const dtCalc=pryDetalleStock(detE[p.id]);
         const al=p.alias&&p.alias!==p.nombre?p.alias:'';
-        const inp='width:84px;padding:3px 6px;font-size:13px;text-align:right;border-radius:var(--radius);background:var(--bg);color:var(--text)';
+        const inp='width:76px;padding:3px 6px;font-size:13px;text-align:right;border-radius:var(--radius);background:var(--bg);color:var(--text)';
         return `<tr data-pid="${p.id}" data-calc="${calcU==null?'':calcU}" data-det="${remEsc(dtCalc)}">
-          <td style="padding:3px 10px;font-weight:700;white-space:nowrap">${remEsc(al)}</td>
-          <td style="padding:3px 10px;white-space:nowrap">${remEsc(p.nombre)}</td>
-          <td style="text-align:right;padding:3px 10px;white-space:nowrap"><input type="text" inputmode="decimal" class="pry-si" id="pry-s-${eid}-${p.id}" value="${pryNumIn(sk,dec)}" placeholder="s/d" oninput="pryStockEdit('${eid}','${aid}','${p.id}',this.value)" onchange="pryStockFin('${eid}','${aid}','${p.id}')" title="Stock (${unTxt}). Podés escribirlo a mano." style="${inp};border:1.5px solid ${ov!=null?'#b7791f':'var(--border2)'}"/><button class="btn btn-sm pry-rs" title="Volver al stock calculado de la carga por depósito" onclick="pryStockReset('${eid}','${aid}','${p.id}')" style="padding:3px 6px;margin-left:4px;opacity:${ov!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td>
-          <td style="text-align:right;padding:3px 10px" id="pry-d-${eid}-${p.id}" data-pct="${pct}">—</td>
-          <td style="text-align:right;padding:3px 10px;font-weight:600" id="pry-c-${eid}-${p.id}">—</td>
-          <td style="text-align:right;padding:3px 10px"><input type="text" inputmode="decimal" id="pry-p-${eid}-${p.id}" value="${pry.prod[eid+'|'+p.id]==null?'':pryNumIn(pry.prod[eid+'|'+p.id],dec)}" placeholder="0" oninput="pryProdEdit('${eid}','${aid}','${p.id}',this.value)" title="Producción planificada (${unTxt})" style="${inp};border:1.5px solid var(--border2)"/></td>
-          <td style="text-align:right;padding:3px 10px;font-weight:700" id="pry-f-${eid}-${p.id}">—</td>
-          <td style="text-align:right;padding:3px 10px" id="pry-m-${eid}-${p.id}">—</td>
-          <td style="text-align:right;padding:3px 10px;font-weight:600" id="pry-k-${eid}-${p.id}">—</td></tr>`;
+          <td style="padding:3px 7px;font-weight:700;white-space:nowrap">${remEsc(al)}</td>
+          <td style="padding:3px 7px;white-space:nowrap">${remEsc(p.nombre)}</td>
+          <td style="text-align:right;padding:3px 7px;white-space:nowrap"><input type="text" inputmode="decimal" class="pry-si" id="pry-s-${eid}-${p.id}" value="${pryNumIn(sk,dec)}" placeholder="s/d" oninput="pryStockEdit('${eid}','${aid}','${p.id}',this.value)" onchange="pryStockFin('${eid}','${aid}','${p.id}')" title="Stock (${unTxt}). Podés escribirlo a mano." style="${inp};border:1.5px solid ${ov!=null?'#b7791f':'var(--border2)'}"/><button class="btn btn-sm pry-rs" title="Volver al stock calculado de la carga por depósito" onclick="pryStockReset('${eid}','${aid}','${p.id}')" style="padding:3px 6px;margin-left:4px;opacity:${ov!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td>
+          <td style="text-align:right;padding:3px 7px" id="pry-d-${eid}-${p.id}" data-pct="${pct}">—</td>
+          <td style="text-align:right;padding:3px 7px;font-weight:600" id="pry-c-${eid}-${p.id}">—</td>
+          <td style="text-align:right;padding:3px 7px"><input type="text" inputmode="decimal" id="pry-p-${eid}-${p.id}" value="${pry.prod[eid+'|'+p.id]==null?'':pryNumIn(pry.prod[eid+'|'+p.id],dec)}" placeholder="0" oninput="pryProdEdit('${eid}','${aid}','${p.id}',this.value)" title="Producción planificada (${unTxt})" style="${inp};border:1.5px solid var(--border2)"/></td>
+          <td style="text-align:right;padding:3px 7px;font-weight:700" id="pry-f-${eid}-${p.id}">—</td>
+          <td style="text-align:right;padding:3px 7px" id="pry-m-${eid}-${p.id}">—</td>
+          <td style="text-align:right;padding:3px 7px;font-weight:600" id="pry-k-${eid}-${p.id}">—</td></tr>`;
       }).join('');
       const DIN='width:90px;padding:5px 8px;font-size:14px;font-weight:700;text-align:right;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
       h+=`<div class="grid-card" style="margin-bottom:12px;overflow-x:auto" data-eid="${eid}" data-aid="${aid}" data-dec="${dec}" data-ku="${kU}" data-un="${unTxt}">
@@ -13343,8 +13349,8 @@ function pryRender(){
             <span>Demanda ${pI.lProx} (${pI.mes}): <input type="text" inputmode="decimal" value="${dmes==null?'':String(dmes).replace('.',',')}" placeholder="0" oninput="pryDemandaMes('${eid}','${aid}',this.value)" style="${DIN}"/> ${unTxt}</span></div>
         </div>
         ${aviso?`<div style="padding:0 12px 8px;font-size:12px;color:var(--amber)"><i class="ti ti-alert-triangle"></i> ${remEsc(aviso)}</div>`:''}
-        <table class="ptbl" style="width:auto;min-width:900px;border-collapse:collapse"><thead><tr><th style="${TH};text-align:left">Alias</th><th style="${TH};text-align:left">Producto</th><th style="${TH}">Stock</th><th style="${TH}" title="Demanda del mes en curso (${pI.mesCurso})">Demanda ${pI.lCur}</th><th style="${TH}" title="Stock ÷ demanda">Cobertura</th><th style="${TH}" title="Producción planificada: se suma al stock">Producción plan</th><th style="${TH}" title="Stock − demanda + producción plan, a la fecha de proyección">Stock Proy ${pI.lProy}</th><th style="${TH}" title="Demanda de ${pI.mes}">Demanda ${pI.lProx}</th><th style="${TH}" title="Stock proyectado ÷ demanda de ${pI.mes}">% cobertura ${pI.lProx}</th></tr></thead>
-        <tbody>${filas}<tr style="color:#2F5FB3;font-weight:700"><td></td><td style="padding:5px 10px">Total ${remEsc(a.nombre)}</td><td style="text-align:right;padding:5px 10px" id="pry-st-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-dt-${eid}-${aid}">—</td><td></td><td style="text-align:right;padding:5px 10px" id="pry-pt-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-ft-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-mt-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 10px" id="pry-kt-${eid}-${aid}">—</td></tr></tbody></table></div>`;
+        <table class="ptbl" style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH};text-align:left">Alias</th><th style="${TH};text-align:left">Producto</th><th style="${TH}">Stock</th><th style="${TH}" title="Demanda del mes en curso (${pI.mesCurso})">Demanda ${pI.lCur}</th><th style="${TH}" title="Stock ÷ demanda">Cobertura</th><th style="${TH}" title="Producción planificada: se suma al stock">Producción plan</th><th style="${TH}" title="Stock − demanda + producción plan, a la fecha de proyección">Stock Proy ${pI.lProy}</th><th style="${TH}" title="Demanda de ${pI.mes}">Demanda ${pI.lProx}</th><th style="${TH}" title="Stock proyectado ÷ demanda de ${pI.mes}">% cobertura ${pI.lProx}</th></tr></thead>
+        <tbody>${filas}<tr style="color:#2F5FB3;font-weight:700"><td></td><td style="padding:5px 7px">Total ${remEsc(a.nombre)}</td><td style="text-align:right;padding:5px 7px" id="pry-st-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 7px" id="pry-dt-${eid}-${aid}">—</td><td></td><td style="text-align:right;padding:5px 7px" id="pry-pt-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 7px" id="pry-ft-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 7px" id="pry-mt-${eid}-${aid}">—</td><td style="text-align:right;padding:5px 7px" id="pry-kt-${eid}-${aid}">—</td></tr></tbody></table></div>`;
     });
   });
   cont.innerHTML=h||'<div class="empty"><i class="ti ti-search"></i> No hay productos para mostrar.</div>';
