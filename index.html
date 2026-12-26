@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.459</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.460</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -414,7 +414,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <label style="font-size:13px;color:var(--text2)" title="Fecha hasta la que se proyecta el stock (stock − demanda + producción plan)">Proyectar al:</label>
     <input type="date" id="pry-proy" onchange="pryProyCambio()" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
     <button class="btn btn-sm" onclick="pryProyFin()" title="Proyectar al último día del mes de la fecha de stock">Fin de mes</button>
-    <select id="pry-fuente" onchange="pryCambio()" title="De dónde sale el stock" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="deposito">Carga por depósito</option><option value="flexxus">Stock Flexxus</option><option value="manual">Stock manual</option></select>
+    <select id="pry-fuente" onchange="pryCambio()" title="De dónde sale el stock. Automático = lo que hayas cargado ese día por cualquiera de las tres vías" style="padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"><option value="auto" selected>Automático (lo que haya cargado)</option><option value="deposito">Carga por depósito</option><option value="flexxus">Stock Flexxus</option><option value="manual">Stock manual</option></select>
     <input type="text" id="pry-filtro" placeholder="🔍 Buscar por alias, nombre o código..." oninput="pryRender()" style="min-width:230px;padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
     <button class="btn btn-sm" onclick="pryCambio()"><i class="ti ti-refresh"></i> Actualizar</button>
     <button class="btn btn-sm" onclick="pryResetTodo()" title="Borra lo escrito a mano en esta fecha y vuelve a los valores calculados"><i class="ti ti-arrow-back-up"></i> Restablecer todo</button>
@@ -12996,7 +12996,7 @@ function showStockSubTab(t){
 // Rellenos, sin duplicados del Maestro). Columnas: Stock (a la fecha elegida: último conteo de Flexxus o conteo manual hasta esa
 // fecha, en cajas) y Demanda. Arriba de cada área se escribe las cajas que se estima vender de esa área y la demanda de cada variedad
 // sale de repartirlas con el % de Mix ventas (Stock > Configuración stock > Mix ventas).
-let pry={det:{},stock:{},fechaStock:{},fechaPrev:{},usarAnterior:'',demanda:{},cargado:false,mixOk:false,seq:0};
+let pry={det:{},stock:{},fechaStock:{},fechaPrev:{},origen:{},usarAnterior:'',demanda:{},cargado:false,mixOk:false,seq:0};
 pry.demanda={};
 // Stock escrito a mano (en UNIDADES), por empresa|fecha|producto. Si no hay, se usa el calculado de la carga por depósito.
 pry.manual={};
@@ -13096,7 +13096,16 @@ async function pryPlanCargar(eids,fecha){
 }
 // v4.459: cartel visible cuando no hay carga de la fecha elegida (o cuando se está mirando la de otro día).
 function pryFmtDMY(s){return s?s.split('-').reverse().join('/'):'';}
-function pryNomFuente(f){return f==='manual'?'conteo manual':f==='flexxus'?'conteo de Flexxus':'carga por depósito';}
+function pryNomFuente(f){return f==='manual'?'conteo manual':f==='flexxus'?'conteo de Flexxus':f==='auto'?'carga de stock':'carga por depósito';}
+// v4.460: con fuente 'auto' se mira qué fecha tiene cargada cada vía (consulta barata de 1 fila).
+async function pryFechaFuente(eid,fecha,fuente){
+  try{
+    const tabla=fuente==='manual'?'conteo_manual_pt':fuente==='deposito'?'conteo_deposito':'mp_conteo';
+    const filtro=(fuente==='manual'?`empresa_id=eq.${eid}&`:'')+`fecha=lte.${fecha}&select=fecha&order=fecha.desc&limit=1`;
+    const r=await get(tabla,filtro);
+    return r&&r[0]?String(r[0].fecha).slice(0,10):'';
+  }catch(e){return '';}
+}
 function pryAvisoFecha(eids,fecha,fuente){
   const el=document.getElementById('pry-aviso-fecha');if(!el)return;
   const nom=pryNomFuente(fuente),bd='display:block;margin-bottom:12px;border-left:4px solid #e67e22';
@@ -13112,7 +13121,7 @@ function pryAvisoFecha(eids,fecha,fuente){
     (prev?`La última es del <b>${pryFmtDMY(prev)}</b>. El stock queda vacío para no comparar contra un dato viejo. <button class="btn btn-sm" style="margin-left:10px" onclick="pryUsarAnterior()">Usar la del ${pryFmtDMY(prev)}</button>`
         :'No hay ninguna carga anterior tampoco. El stock queda vacío; podés escribirlo a mano.')+'</div>';
 }
-function pryUsarAnterior(){pry.usarAnterior=pryFechaSel()+'|'+((document.getElementById('pry-fuente')||{}).value||'deposito');pryCambio();}
+function pryUsarAnterior(){pry.usarAnterior=pryFechaSel()+'|'+((document.getElementById('pry-fuente')||{}).value||'auto');pryCambio();}
 function pryVolverExacto(){pry.usarAnterior='';pryCambio();}
 function pryFechaSel(){return (document.getElementById('pry-fecha')||{}).value||hoyLocal();}
 function pryKeyMan(eid,pid){return eid+'|'+(pry.plan.fecha||pryFechaSel())+'|'+pid;}
@@ -13147,7 +13156,7 @@ async function pryCambio(){
   const info=document.getElementById('pry-info');
   const cont=document.getElementById('pry-content');
   const fecha=(document.getElementById('pry-fecha')||{}).value||hoyLocal();
-  const fuente=(document.getElementById('pry-fuente')||{}).value||'deposito';
+  const fuente=(document.getElementById('pry-fuente')||{}).value||'auto';
   const eSel=(document.getElementById('pry-esel')||{}).value||'all';
   if(info)info.textContent='Leyendo stock…';
   let errTabla='';
@@ -13162,7 +13171,7 @@ async function pryCambio(){
     for(const e of empresas){
       const r=await pryStockEmpresa(String(e.id),fecha,fuente,!permAnt);if(r.err)errTabla=r.err;
       if(seq!==pry.seq)return;
-      pry.stock[String(e.id)]=r.stock;pry.det[String(e.id)]=r.det;pry.fechaStock[String(e.id)]=r.fechaStock;pry.fechaPrev[String(e.id)]=r.fechaPrev;
+      pry.stock[String(e.id)]=r.stock;pry.det[String(e.id)]=r.det;pry.fechaStock[String(e.id)]=r.fechaStock;pry.fechaPrev[String(e.id)]=r.fechaPrev;pry.origen[String(e.id)]=r.origen||{};
     }
     pry.cargado=true;
     pryRender();
@@ -13170,7 +13179,11 @@ async function pryCambio(){
     if(info){
       const fs=empresas.map(e=>pry.fechaStock[String(e.id)]).filter(Boolean);
       const uniq=[...new Set(fs)];
-      const nomF=fuente==='manual'?'del conteo manual':fuente==='flexxus'?'del conteo de Flexxus':'de la carga por depósito';
+      let nomF=fuente==='manual'?'del conteo manual':fuente==='flexxus'?'del conteo de Flexxus':fuente==='auto'?'de la carga de stock':'de la carga por depósito';
+      if(fuente==='auto'){
+        const vias=[...new Set(empresas.flatMap(e=>Object.values(pry.origen[String(e.id)]||{})))];
+        if(vias.length)nomF='de '+vias.map(pryNomFuente).join(' + ');
+      }
       info.textContent=errTabla?('No pude leer la carga por depósito: '+errTabla.slice(0,120)):uniq.length?('Calculado '+nomF+' del '+uniq.map(x=>x.split('-').reverse().join('/')).join(' / ')+(uniq.some(x=>x!==fecha)?' (no hay carga de la fecha elegida: se usa la última anterior)':'')+'. Podés escribir el stock a mano; la demanda, la producción y lo escrito a mano se guardan por fecha.'):('No hay '+nomF.replace(/^del |^de la /,'')+' del '+fecha.split('-').reverse().join('/')+': escribí el stock a mano si querés.');
     }
   }catch(e){
@@ -13182,6 +13195,29 @@ async function pryCambio(){
 }
 // Stock en UNIDADES por producto de una empresa a una fecha (mismo criterio que Stock > Proyección semanal).
 async function pryStockEmpresa(eid,fecha,fuente,exacto){
+  // v4.460: 'auto' = el stock sale de CUALQUIERA de las tres vías de carga, la que tenga datos de ese día.
+  // Si un producto está cargado en más de una, gana el conteo manual (es el que se escribe a mano),
+  // después la carga por depósito y por último Flexxus. Nunca se mezclan fechas distintas.
+  if(fuente==='auto'){
+    const FUENTES=['manual','deposito','flexxus'];
+    const fechas={};
+    for(const f of FUENTES)fechas[f]=await pryFechaFuente(eid,fecha,f);
+    const hay=FUENTES.map(f=>fechas[f]).filter(Boolean);
+    const fechaPrevA=hay.length?hay.slice().sort().reverse()[0]:'';
+    const objetivo=exacto?(hay.indexOf(fecha)>=0?fecha:''):fechaPrevA;
+    const out={},det={},ujcM={},origen={};let fechaStock='',err='';
+    if(objetivo){
+      for(const f of FUENTES){
+        if(fechas[f]!==objetivo)continue;
+        const r=await pryStockEmpresa(eid,objetivo,f,true);
+        if(r.err&&!err)err=r.err;
+        Object.assign(ujcM,r.ujc||{});
+        if(r.fechaStock)fechaStock=r.fechaStock;
+        Object.keys(r.stock).forEach(pid=>{if(out[pid]==null){out[pid]=r.stock[pid];det[pid]=r.det[pid];origen[pid]=f;}});
+      }
+    }
+    return{stock:out,det,ujc:ujcM,fechaStock,fechaPrev:fechaPrevA,origen,err};
+  }
   const out={},det={},ujcM={};let fechaStock='',fechaPrev='',err='';
   const fc=await get('cajas_producto',`empresa_id=eq.${eid}`);if(fc&&fc.length)cajasData=fc;
   const{porPid}=prsMapearArticulos(eid);
@@ -13245,7 +13281,7 @@ async function pryStockEmpresa(eid,fecha,fuente,exacto){
       });
     }
   }
-  return{stock:out,det,ujc:ujcM,fechaStock,fechaPrev,err};
+  return{stock:out,det,ujc:ujcM,fechaStock,fechaPrev,origen:{},err};
 }
 // Productos finales (sin Rellenos, sin repetidos del Maestro: si hay dos filas del mismo producto se queda la que tiene artículo de Flexxus).
 function pryProductosFinales(){
@@ -13279,11 +13315,12 @@ function pryUnidadArea(nombreArea,prods){
 }
 // Cobertura: qué % de la demanda ya está cubierto con el stock. Verde si llega al 100%, ámbar desde 50%, rojo por debajo.
 // De dónde sale el stock: "40 cajas × 48 + 34 unidades" (agrupa por tipo de presentación).
-function pryDetalleStock(det){
+function pryDetalleStock(det,orig){
   if(!det||!det.length)return '';
+  const suf=orig?' — '+pryNomFuente(orig):'';
   const g=new Map();det.forEach(x=>g.set(x.f,(g.get(x.f)||0)+x.c));
   const partes=[...g.entries()].sort((a,b)=>b[0]-a[0]).filter(([f,c])=>c).map(([f,c])=>f>1?`${pryFmt(c,1)} ${Math.abs(c)===1?'caja':'cajas'} × ${f}`:`${pryFmt(c,0)} ${Math.abs(c)===1?'unidad':'unidades'}`);
-  return partes.join(' + ');
+  return partes.join(' + ')+suf;
 }
 function pryCob(stock,dem){
   if(dem==null||!(dem>0))return{txt:'—',color:'var(--text3)'};
@@ -13362,13 +13399,13 @@ function pryRender(){
         const ov=pry.manual[pryKeyMan(eid,p.id)];
         const efU=ov!=null?ov:calcU;
         const sk=efU==null?null:efU/kU;
-        const dtCalc=pryDetalleStock(detE[p.id]);
+        const dtCalc=pryDetalleStock(detE[p.id],(pry.origen[eid]||{})[p.id]);
         const al=p.alias&&p.alias!==p.nombre?p.alias:'';
         const inp='width:76px;padding:3px 6px;font-size:13px;text-align:right;border-radius:var(--radius);background:var(--bg);color:var(--text)';
         return `<tr data-pid="${p.id}" data-calc="${calcU==null?'':calcU}" data-det="${remEsc(dtCalc)}">
           <td style="padding:3px 7px;font-weight:700;white-space:nowrap">${remEsc(al)}</td>
           <td style="padding:3px 7px;white-space:nowrap">${remEsc(p.nombre)}</td>
-          <td style="text-align:right;padding:3px 7px;white-space:nowrap"><input type="text" inputmode="decimal" class="pry-si" id="pry-s-${eid}-${p.id}" value="${pryNumIn(sk,dec)}" placeholder="s/d" oninput="pryStockEdit('${eid}','${aid}','${p.id}',this.value)" onchange="pryStockFin('${eid}','${aid}','${p.id}')" title="Stock (${unTxt}). Podés escribirlo a mano." style="${inp};border:1.5px solid ${ov!=null?'#b7791f':'var(--border2)'}"/><button class="btn btn-sm pry-rs" title="Volver al stock calculado de la carga por depósito" onclick="pryStockReset('${eid}','${aid}','${p.id}')" style="padding:3px 6px;margin-left:4px;opacity:${ov!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td>
+          <td style="text-align:right;padding:3px 7px;white-space:nowrap"><input type="text" inputmode="decimal" class="pry-si" id="pry-s-${eid}-${p.id}" value="${pryNumIn(sk,dec)}" placeholder="s/d" oninput="pryStockEdit('${eid}','${aid}','${p.id}',this.value)" onchange="pryStockFin('${eid}','${aid}','${p.id}')" title="Stock (${unTxt}). Podés escribirlo a mano." style="${inp};border:1.5px solid ${ov!=null?'#b7791f':'var(--border2)'}"/><button class="btn btn-sm pry-rs" title="Volver al stock calculado de la carga" onclick="pryStockReset('${eid}','${aid}','${p.id}')" style="padding:3px 6px;margin-left:4px;opacity:${ov!=null?1:.35}"><i class="ti ti-arrow-back-up"></i></button></td>
           <td style="text-align:right;padding:3px 7px" id="pry-d-${eid}-${p.id}" data-pct="${pct}">—</td>
           <td style="text-align:right;padding:3px 7px;font-weight:600" id="pry-c-${eid}-${p.id}">—</td>
           <td style="text-align:right;padding:3px 7px"><input type="text" inputmode="decimal" id="pry-p-${eid}-${p.id}" value="${pry.prod[eid+'|'+p.id]==null?'':pryNumIn(pry.prod[eid+'|'+p.id],dec)}" placeholder="0" oninput="pryProdEdit('${eid}','${aid}','${p.id}',this.value)" title="Producción planificada (${unTxt})" style="${inp};border:1.5px solid var(--border2)"/></td>
