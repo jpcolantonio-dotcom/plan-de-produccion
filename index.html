@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.458</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.459</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -423,6 +423,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <span id="pry-save" style="font-size:12px;color:var(--text3)"></span>
   </div>
   <div id="pry-banner"></div>
+  <div id="pry-aviso-fecha"></div>
   <div id="pry-content"><div class="empty"><span class="spinner spinner-dark"></span></div></div>
 </div>
 
@@ -12995,7 +12996,7 @@ function showStockSubTab(t){
 // Rellenos, sin duplicados del Maestro). Columnas: Stock (a la fecha elegida: último conteo de Flexxus o conteo manual hasta esa
 // fecha, en cajas) y Demanda. Arriba de cada área se escribe las cajas que se estima vender de esa área y la demanda de cada variedad
 // sale de repartirlas con el % de Mix ventas (Stock > Configuración stock > Mix ventas).
-let pry={det:{},stock:{},fechaStock:{},demanda:{},cargado:false,mixOk:false,seq:0};
+let pry={det:{},stock:{},fechaStock:{},fechaPrev:{},usarAnterior:'',demanda:{},cargado:false,mixOk:false,seq:0};
 pry.demanda={};
 // Stock escrito a mano (en UNIDADES), por empresa|fecha|producto. Si no hay, se usa el calculado de la carga por depósito.
 pry.manual={};
@@ -13093,6 +13094,26 @@ async function pryPlanCargar(eids,fecha){
   }
   if(subir){pry.plan.dirty=true;pryPlanGuardarYa();}
 }
+// v4.459: cartel visible cuando no hay carga de la fecha elegida (o cuando se está mirando la de otro día).
+function pryFmtDMY(s){return s?s.split('-').reverse().join('/'):'';}
+function pryNomFuente(f){return f==='manual'?'conteo manual':f==='flexxus'?'conteo de Flexxus':'carga por depósito';}
+function pryAvisoFecha(eids,fecha,fuente){
+  const el=document.getElementById('pry-aviso-fecha');if(!el)return;
+  const nom=pryNomFuente(fuente),bd='display:block;margin-bottom:12px;border-left:4px solid #e67e22';
+  if(pry.usarAnterior===fecha+'|'+fuente){
+    const otras=[...new Set(eids.map(id=>pry.fechaStock[id]).filter(f=>f&&f!==fecha))];
+    el.innerHTML=!otras.length?'':`<div class="alert alert-info" style="${bd}"><i class="ti ti-alert-triangle"></i> <b>Ojo: este stock no es del ${pryFmtDMY(fecha)}.</b> Estás viendo la ${nom} del ${otras.map(pryFmtDMY).join(' / ')}. <button class="btn btn-sm" style="margin-left:10px" onclick="pryVolverExacto()">Volver a la fecha elegida</button></div>`;
+    return;
+  }
+  const sin=eids.filter(id=>!pry.fechaStock[id]);
+  if(!sin.length){el.innerHTML='';return;}
+  const prev=[...new Set(sin.map(id=>pry.fechaPrev[id]).filter(Boolean))].sort().reverse()[0];
+  el.innerHTML=`<div class="alert alert-info" style="${bd}"><i class="ti ti-alert-triangle"></i> <b>No hay ${nom} del ${pryFmtDMY(fecha)}.</b> `+
+    (prev?`La última es del <b>${pryFmtDMY(prev)}</b>. El stock queda vacío para no comparar contra un dato viejo. <button class="btn btn-sm" style="margin-left:10px" onclick="pryUsarAnterior()">Usar la del ${pryFmtDMY(prev)}</button>`
+        :'No hay ninguna carga anterior tampoco. El stock queda vacío; podés escribirlo a mano.')+'</div>';
+}
+function pryUsarAnterior(){pry.usarAnterior=pryFechaSel()+'|'+((document.getElementById('pry-fuente')||{}).value||'deposito');pryCambio();}
+function pryVolverExacto(){pry.usarAnterior='';pryCambio();}
 function pryFechaSel(){return (document.getElementById('pry-fecha')||{}).value||hoyLocal();}
 function pryKeyMan(eid,pid){return eid+'|'+(pry.plan.fecha||pryFechaSel())+'|'+pid;}
 function pryNumIn(n,dec){if(n==null||!isFinite(n))return '';const f=Math.pow(10,dec);return String(Math.round(n*f)/f).replace('.',',');}
@@ -13135,18 +13156,22 @@ async function pryCambio(){
     const empresas=st.E.filter(e=>eSel==='all'||String(e.id)===String(eSel));
     await pryPlanCargar(empresas.map(e=>String(e.id)),fecha);
     if(seq!==pry.seq)return;
+    // v4.459: por defecto SOLO se usa la carga de la fecha elegida (exacto). Si no hay, el stock
+    // queda vacío y un cartel ofrece usar la última anterior (pry.usarAnterior guarda fecha|fuente).
+    const permAnt=pry.usarAnterior===fecha+'|'+fuente;
     for(const e of empresas){
-      const r=await pryStockEmpresa(String(e.id),fecha,fuente);if(r.err)errTabla=r.err;
+      const r=await pryStockEmpresa(String(e.id),fecha,fuente,!permAnt);if(r.err)errTabla=r.err;
       if(seq!==pry.seq)return;
-      pry.stock[String(e.id)]=r.stock;pry.det[String(e.id)]=r.det;pry.fechaStock[String(e.id)]=r.fechaStock;
+      pry.stock[String(e.id)]=r.stock;pry.det[String(e.id)]=r.det;pry.fechaStock[String(e.id)]=r.fechaStock;pry.fechaPrev[String(e.id)]=r.fechaPrev;
     }
     pry.cargado=true;
     pryRender();
+    pryAvisoFecha(empresas.map(e=>String(e.id)),fecha,fuente);
     if(info){
       const fs=empresas.map(e=>pry.fechaStock[String(e.id)]).filter(Boolean);
       const uniq=[...new Set(fs)];
       const nomF=fuente==='manual'?'del conteo manual':fuente==='flexxus'?'del conteo de Flexxus':'de la carga por depósito';
-      info.textContent=errTabla?('No pude leer la carga por depósito: '+errTabla.slice(0,120)):uniq.length?('Calculado '+nomF+' del '+uniq.map(x=>x.split('-').reverse().join('/')).join(' / ')+(uniq.some(x=>x!==fecha)?' (no hay carga de la fecha elegida: se usa la última anterior)':'')+'. Podés escribir el stock a mano; la demanda, la producción y lo escrito a mano se guardan por fecha.'):'No hay carga hasta esa fecha: escribí el stock a mano si querés.';
+      info.textContent=errTabla?('No pude leer la carga por depósito: '+errTabla.slice(0,120)):uniq.length?('Calculado '+nomF+' del '+uniq.map(x=>x.split('-').reverse().join('/')).join(' / ')+(uniq.some(x=>x!==fecha)?' (no hay carga de la fecha elegida: se usa la última anterior)':'')+'. Podés escribir el stock a mano; la demanda, la producción y lo escrito a mano se guardan por fecha.'):('No hay '+nomF.replace(/^del |^de la /,'')+' del '+fecha.split('-').reverse().join('/')+': escribí el stock a mano si querés.');
     }
   }catch(e){
     if(seq!==pry.seq)return;
@@ -13157,7 +13182,7 @@ async function pryCambio(){
 }
 // Stock en UNIDADES por producto de una empresa a una fecha (mismo criterio que Stock > Proyección semanal).
 async function pryStockEmpresa(eid,fecha,fuente,exacto){
-  const out={},det={},ujcM={};let fechaStock='',err='';
+  const out={},det={},ujcM={};let fechaStock='',fechaPrev='',err='';
   const fc=await get('cajas_producto',`empresa_id=eq.${eid}`);if(fc&&fc.length)cajasData=fc;
   const{porPid}=prsMapearArticulos(eid);
   const prods=[];
@@ -13172,26 +13197,37 @@ async function pryStockEmpresa(eid,fecha,fuente,exacto){
   if(fuente==='manual'){
     const mr=await get('conteo_manual_pt',`empresa_id=eq.${eid}&fecha=lte.${fecha}&order=fecha.desc&limit=1`);
     if(mr[0]&&mr[0].items){
-      fechaStock=String(mr[0].fecha).slice(0,10);
-      prods.forEach(p=>{const v=mr[0].items[p.area+'||'+p.nombre];if(v!=null&&p.ujc>0){out[p.id]=(Number(v)||0)*p.ujc;det[p.id]=[{c:Number(v)||0,f:p.ujc}];}});
+      const fU=String(mr[0].fecha).slice(0,10);fechaPrev=fU;
+      if(!exacto||fU===fecha){
+        fechaStock=fU;
+        prods.forEach(p=>{const v=mr[0].items[p.area+'||'+p.nombre];if(v!=null&&p.ujc>0){out[p.id]=(Number(v)||0)*p.ujc;det[p.id]=[{c:Number(v)||0,f:p.ujc}];}});
+      }
     }
   }else{
     let porMp=null;
     try{
       if(fuente==='deposito'){
-        const ult=await get('conteo_deposito',(exacto?`fecha=eq.${fecha}`:`fecha=lte.${fecha}`)+`&select=fecha&order=fecha.desc&limit=1`);
+        // Siempre se averigua la última carga <= fecha (para poder avisar de qué día es),
+        // pero con exacto solo se usa si es de la fecha elegida.
+        const ult=await get('conteo_deposito',`fecha=lte.${fecha}&select=fecha&order=fecha.desc&limit=1`);
         if(ult[0]){
-          fechaStock=String(ult[0].fecha).slice(0,10);
-          let rows=[];
-          for(let off=0,i=0;i<20;i++,off+=1000){const pg=await get('conteo_deposito',`fecha=eq.${fechaStock}&select=mp_id,cantidad&order=id.asc&limit=1000&offset=${off}`);rows=rows.concat(pg);if(pg.length<1000)break;}
-          porMp=new Map();rows.forEach(c=>{if(c.cantidad==null)return;const k=String(c.mp_id);porMp.set(k,(porMp.get(k)||0)+(Number(c.cantidad)||0));});
+          const fU=String(ult[0].fecha).slice(0,10);fechaPrev=fU;
+          if(!exacto||fU===fecha){
+            fechaStock=fU;
+            let rows=[];
+            for(let off=0,i=0;i<20;i++,off+=1000){const pg=await get('conteo_deposito',`fecha=eq.${fechaStock}&select=mp_id,cantidad&order=id.asc&limit=1000&offset=${off}`);rows=rows.concat(pg);if(pg.length<1000)break;}
+            porMp=new Map();rows.forEach(c=>{if(c.cantidad==null)return;const k=String(c.mp_id);porMp.set(k,(porMp.get(k)||0)+(Number(c.cantidad)||0));});
+          }
         }
       }else{
         const ult=await get('mp_conteo',`fecha=lte.${fecha}&select=fecha&order=fecha.desc&limit=1`);
         if(ult[0]){
-          fechaStock=String(ult[0].fecha).slice(0,10);
-          const conteo=await get('mp_conteo',`fecha=eq.${fechaStock}&select=mp_id,stock`);
-          porMp=new Map();conteo.forEach(c=>{const k=String(c.mp_id);porMp.set(k,(porMp.get(k)||0)+(c.stock||0));});
+          const fU=String(ult[0].fecha).slice(0,10);fechaPrev=fU;
+          if(!exacto||fU===fecha){
+            fechaStock=fU;
+            const conteo=await get('mp_conteo',`fecha=eq.${fechaStock}&select=mp_id,stock`);
+            porMp=new Map();conteo.forEach(c=>{const k=String(c.mp_id);porMp.set(k,(porMp.get(k)||0)+(c.stock||0));});
+          }
         }
       }
     }catch(e){err=String((e&&e.message)||e);}
@@ -13209,7 +13245,7 @@ async function pryStockEmpresa(eid,fecha,fuente,exacto){
       });
     }
   }
-  return{stock:out,det,ujc:ujcM,fechaStock,err};
+  return{stock:out,det,ujc:ujcM,fechaStock,fechaPrev,err};
 }
 // Productos finales (sin Rellenos, sin repetidos del Maestro: si hay dos filas del mismo producto se queda la que tiene artículo de Flexxus).
 function pryProductosFinales(){
