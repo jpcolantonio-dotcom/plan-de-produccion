@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.467</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.472</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -1854,6 +1854,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <button class="proy-tab" id="remtab-historial" onclick="remIrVista('historial')"><i class="ti ti-history"></i> Historial</button>
     <button class="proy-tab" id="remtab-envios" onclick="remIrVista('envios')"><i class="ti ti-truck-delivery"></i> Envío a locales</button>
     <button class="proy-tab" id="remtab-difped" onclick="remIrVista('difped')"><i class="ti ti-arrows-diff"></i> Entrega vs pedido</button>
+    <button class="proy-tab" id="remtab-control" onclick="remIrVista('control')"><i class="ti ti-checklist"></i> Control de pedidos</button>
     <button class="proy-tab" id="remtab-config" onclick="remIrVista('config')"><i class="ti ti-settings"></i> Configuración</button>
   </div>
   <div id="rem-content"><div class="empty"><span class="spinner spinner-dark"></span></div></div>
@@ -1885,8 +1886,10 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
   <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
     <button class="proy-tab active" id="plantab-planillas" onclick="showPlanTab('planillas')"><i class="ti ti-file-text"></i> Planillas</button>
     <button class="proy-tab" id="plantab-qr" onclick="showPlanTab('qr')"><i class="ti ti-qrcode"></i> Impresión QR / Variedad</button>
+    <button class="proy-tab" id="plantab-qrb" onclick="showPlanTab('qrb')"><i class="ti ti-qrcode"></i> QR Bandejas</button>
   </div>
   <div id="plan-sub-qr" style="display:none"></div>
+  <div id="plan-sub-qrb" style="display:none"></div>
   <div id="plan-sub-planillas">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
     <div class="grid-card" style="padding:1.25rem;display:flex;flex-direction:column;gap:10px">
@@ -14696,6 +14699,8 @@ function cgRenderCarga(){
     <input type="text" id="cg-lote" value="${cgA(cg.lote)}" onchange="cgSetLote(this.value)" style="${CG_IN};width:140px" title="Por defecto es la fecha. Se puede cambiar (ej. INICIAL para cargar el stock de arranque)"/>
     <button class="btn btn-sm${cg.dirty?' btn-primary':''}" id="cg-btn-guardar" onclick="cgGuardarCarga()"><i class="ti ti-device-floppy"></i> Guardar carga</button>
     <button class="btn btn-sm" onclick="initCgCarga()"><i class="ti ti-refresh"></i> Actualizar</button>
+    <button class="btn btn-sm" onclick="cgImprimirEtiquetas()" title="Una etiqueta QR por cada caja cargada abajo (hoja de 3,8 × 1,7 cm, 80 por hoja)"><i class="ti ti-qrcode"></i> Etiquetas QR</button>
+    <label style="font-size:12px;color:var(--text2)" title="Posición de la hoja de etiquetas desde donde empieza a imprimir (1 = primera)">desde la N°</label><input type="number" min="1" max="80" value="${cg.inicio||1}" onchange="cg.inicio=Math.max(1,parseInt(this.value)||1)" style="${CG_IN};width:58px"/>
     <span id="cg-msg" style="font-size:12px;color:var(--text3)"></span>
     <span style="margin-left:auto;font-size:14px">Total cajas: <b id="cg-total">0</b></span>
   </div>`;
@@ -14726,6 +14731,67 @@ function cgRenderCarga(){
   }
   cont.innerHTML=h;
   cgActualizarTotalCarga();
+}
+// ===== v4.471: etiquetas QR de cajas de congelado (una por caja, con número de serie) =====
+// Usa las cajas que están cargadas en pantalla (cajas por variedad de Carga de congelado) y la misma hoja de 3,8 × 1,7 cm que Variedad y Bandejas.
+// QR: código Flexxus (de la CAJA) | nombre | F<fecha de producción ddmmaa> | T<tanda de impresión ddmmaa-hhmmss> | C<n>/<total>.
+// El número de serie de cada caja = tanda + N° de caja (no se repite). La etiqueta muestra el alias, "Caja n/N" y el lote relleno-cierre-mes.
+function cgFechaCorta(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));return m?m[3]+m[2]+m[1].slice(2):'';}
+function cgLoteCodigo(pr,iso){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));if(!m)return'';
+  const f=new Date(+m[1],+m[2]-1,+m[3]);
+  const cierre=f.getDate(),mes=f.getMonth()+1;
+  let relleno=cierre;
+  if(!(pr&&pr.elaboracion==='frio')){const r=new Date(f);r.setDate(f.getDate()-(f.getDay()===1?2:1));relleno=r.getDate();} // caliente: día anterior (lunes → sábado)
+  return relleno+'-'+cierre+'-'+mes;
+}
+function cgTextoCaja(mp,fecha,tanda,n,total){
+  const sinTil=t=>String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\|/g,' ').replace(/\s+/g,' ').trim();
+  return sinTil(mp.codigo)+'|'+sinTil(mp.nombre)+'|F'+cgFechaCorta(fecha)+'|T'+tanda+'|C'+n+'/'+total;
+}
+async function cgImprimirEtiquetas(){
+  const prods=cgProductos();const lista=[];const sinCodigo=[];const fraccion=[];const sinCaja=[];
+  prods.forEach(pc=>{
+    const n=cgNum(cg.vals[pc.key]);if(!(n>0))return;
+    if(Math.abs(n-Math.round(n))>1e-9)fraccion.push(pc.alias);
+    const cant=Math.floor(n+1e-9);if(cant<1)return;
+    const pr=(st.Pr||[]).find(x=>String(x.id)===pc.prodId);if(!pr){sinCodigo.push(pc.alias);return;}
+    let mp=null;try{mp=qrpMpDe(pr,'caja');}catch(e){}
+    if(!mp||!String(mp.codigo||'').trim()){try{mp=mpPorProducto(pr);}catch(e){mp=null;}}
+    if(!mp||!String(mp.codigo||'').trim()){sinCodigo.push(pc.alias);return;}
+    if(!/CAJA POR\s*\d+/i.test(mp.nombre||'')&&mp.unidad_tipo!=='caja')sinCaja.push(pc.alias);
+    lista.push({pc,pr,mp,n:cant,alias:String(mp.alias||mp.sigla||pc.alias).replace(/\s*-?\s*(unidad|caja)\s*$/i,'').trim()||pc.alias,lote:cgLoteCodigo(pr,cg.fecha)});
+  });
+  if(!lista.length){alert(sinCodigo.length?'Ningún producto cargado tiene código Flexxus en Maestro: '+sinCodigo.join(', '):'Cargá cajas de alguna variedad para imprimir sus etiquetas.');return;}
+  const aviso=[];
+  if(sinCodigo.length)aviso.push('Sin código Flexxus (no se imprimen): '+sinCodigo.join(', '));
+  if(sinCaja.length)aviso.push('No encontré el artículo de caja en Maestro (el QR lleva el código de la unidad): '+sinCaja.join(', '));
+  if(fraccion.length)aviso.push('Con cantidad decimal (se imprimen solo las cajas enteras): '+fraccion.join(', '));
+  if(aviso.length&&!confirm(aviso.join('\n')+'\n\n¿Imprimir igual?'))return;
+  try{if(!qrp.listo)await qrpInit();}catch(e){}
+  try{await ensureQrLib();}catch(e){alert('No pude cargar el generador de QR (¿sin internet?).');return;}
+  const tanda=qrbTanda();
+  const etiquetas=[];
+  lista.forEach(x=>{for(let i=1;i<=x.n;i++)etiquetas.push({x,c:i,n:x.n});});
+  if(etiquetas.length>400&&!confirm('Son '+etiquetas.length+' etiquetas ('+Math.ceil(etiquetas.length/qrpCap())+' hojas). ¿Seguro?'))return;
+  for(let i=0;i<etiquetas.length;i++){
+    const e=etiquetas[i];
+    if(i%10===0)ss('saving','Generando QR '+(i+1)+' de '+etiquetas.length+'...');
+    e.img=await qrpQrImg(cgTextoCaja(e.x.mp,cg.fecha,tanda,e.c,e.n));
+  }
+  const G=qrp.geo,cap=qrpCap();
+  const ini=Math.min(cap,Math.max(1,parseInt(cg.inicio)||1));
+  const hojas=[];let pos=ini-1,cur=new Array(cap).fill(null);
+  etiquetas.forEach(e=>{if(pos>=cap){hojas.push(cur);cur=new Array(cap).fill(null);pos=0;}cur[pos++]=e;});
+  hojas.push(cur);
+  const celda=e=>{
+    if(!e)return'<div class="c"></div>';
+    const a=e.x.alias,fs=a.length<=3?14:a.length<=5?12:a.length<=8?10:8;
+    return`<div class="c"><img src="${e.img}"/><div class="t"><div class="a" style="font-size:${fs}pt">${remEsc(a)}</div><div class="bn">Caja ${e.c}/${e.n}</div><div class="tn">${remEsc(e.x.lote)}</div></div></div>`;
+  };
+  const sheets=hojas.map(c=>`<div class="sh"><div class="gr">${c.map(celda).join('')}</div></div>`).join('');
+  qrpVentana(sheets,'Etiquetas QR de cajas de congelado',G,'.bn{font-weight:700;font-size:9pt;line-height:1.1;white-space:nowrap}.tn{font-weight:700;font-size:9.5pt;line-height:1.1;white-space:nowrap;margin-top:.4mm}');
+  ss('online',etiquetas.length+' etiquetas de caja en '+hojas.length+' hoja'+(hojas.length>1?'s':'')+' (tanda '+tanda+')');
 }
 function cgAbrirCarga(f,l){
   if(cg.dirty&&!confirm('Hay cantidades sin guardar. ¿Abrir otra carga igual?'))return;
@@ -25334,7 +25400,7 @@ const ACC_PARTES={
   rrhh:[['horarios','Horarios','rrhhtab-horarios'],['vacaciones','Vacaciones','rrhhtab-vacaciones'],['indumentaria','Indumentaria','rrhhtab-indumentaria'],['configuracion','Configuración RRHH','rrhhtab-configuracion'],['entrenamiento','Entrenamiento','rrhhtab-entrenamiento'],['controlhoras','Control de horas','rrhhtab-controlhoras']],
   ped:[['recibidos','Recibidos','ptab-recibidos'],['locales','Pedidos de locales','ptab-locales'],['sucursales','Sucursales','ptab-sucursales']],
   etq:[['nueva','Nueva caja','etab-nueva'],['pend','Pendientes de imprimir','etab-pend'],['stock','Stock congelado','etab-stock']],
-  rem:[['subir','Subir remito','remtab-subir'],['historial','Historial','remtab-historial'],['envios','Envío a locales','remtab-envios'],['difped','Entrega vs pedido','remtab-difped'],['config','Configuración remitos','remtab-config']],
+  rem:[['subir','Subir remito','remtab-subir'],['historial','Historial','remtab-historial'],['envios','Envío a locales','remtab-envios'],['difped','Entrega vs pedido','remtab-difped'],['control','Control de pedidos','remtab-control'],['config','Configuración remitos','remtab-config']],
   comes:[['lista','Lista del día','comestab-lista'],['personas','Personas','comestab-personas'],['menu','Menú','comestab-menu']]
 };
 // permisos[area] = 'ver'|'editar' (formato viejo) o {nivel, partes:[claves]|null, niveles:{parte:'ver'|'editar'}}
@@ -26265,11 +26331,12 @@ const QRP_GEO0={w:38,h:17,x0:10,y0:13,cols:5,filas:16};
 const qrp={emp:null,q:{},filtro:'',inicio:1,aj:{x:0,y:0},geo:Object.assign({},QRP_GEO0),g:null,listo:false};
 const qrpCap=()=>Math.max(1,(parseInt(qrp.geo.cols)||1)*(parseInt(qrp.geo.filas)||1));
 function showPlanTab(t){
-  ['planillas','qr'].forEach(id=>{
+  ['planillas','qr','qrb'].forEach(id=>{
     const el=document.getElementById('plan-sub-'+id);if(el)el.style.display=id===t?'block':'none';
     const b=document.getElementById('plantab-'+id);if(b)b.classList.toggle('active',id===t);
   });
   if(t==='qr')qrpInit();
+  if(t==='qrb')qrbInit();
 }
 // Valores de fecha por defecto, como el Excel: cierre = hoy; relleno = ayer (el lunes, el sábado); mes = el del día de relleno.
 // v4.453: relleno CALIENTE = día anterior (lunes → sábado); relleno FRÍO = el día de cierre; mes = el en curso.
@@ -26413,16 +26480,17 @@ function qrpFiltrar(){
 }
 function qrpLimpiar(){Object.values(qrp.q).forEach(o=>{delete o.n;});qrpRender();}
 // QR con zona blanca alrededor (2 módulos), nivel de corrección L (módulos más grandes, se lee mejor en etiquetas chicas)
-function qrpQrImg(texto){
+function qrpQrImg(texto,px){
+  px=px||420;
   return new Promise(res=>{
     const div=document.createElement('div');div.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(div);
     try{
-      const q=new window.QRCode(div,{text:texto,width:420,height:420,correctLevel:window.QRCode.CorrectLevel.L});
+      const q=new window.QRCode(div,{text:texto,width:px,height:px,correctLevel:window.QRCode.CorrectLevel.L});
       setTimeout(()=>{
         try{
           const src=div.querySelector('canvas');const n=q._oQRCode.getModuleCount();
-          const mod=420/n,b=Math.round(mod*2);
-          const out=document.createElement('canvas');out.width=out.height=420+2*b;
+          const mod=px/n,b=Math.round(mod*2);
+          const out=document.createElement('canvas');out.width=out.height=px+2*b;
           const cx=out.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,out.width,out.height);cx.drawImage(src,b,b);
           res(out.toDataURL('image/png'));
         }catch(e){res('');}
@@ -26494,6 +26562,177 @@ function qrpImprimirPrueba(){
   const G=qrp.geo,cap=qrpCap();
   const cel=Array.from({length:cap},(_,i)=>`<div class="c" style="border:.2mm solid #000;justify-content:center;font-size:7pt">${i+1}</div>`).join('');
   qrpVentana(`<div class="sh"><div class="gr">${cel}</div></div>`,'Hoja de prueba',G,'');
+}
+
+// ===== v4.468: QR de bandejas (un QR distinto por bandeja) =====
+// Cada etiqueta lleva un QR ÚNICO: código Flexxus | nombre | tanda de impresión (fecha y hora) | N° de bandeja / total | unidades de esa bandeja.
+// La app Control Bandejas lee ese QR, suma las unidades y avisa si la misma bandeja se escanea dos veces. Por producto se carga
+// "bandejas completas" (con sus unidades, por defecto 24; 36 la J) y, aparte, "parciales" como 5x12 1x3 (5 bandejas de 12 u. y 1 de 3 u.).
+// La hoja de etiquetas y el ajuste de impresora son los mismos de Impresión QR / Variedad.
+const qrb={q:{},filtro:''};
+async function qrbInit(){
+  const el=document.getElementById('plan-sub-qrb');if(!el)return;
+  try{if(!mpData.length)await loadMateriasPrimas();}catch(e){}
+  if(!qrp.g)qrp.g=qrpFechaDefault();
+  const pl=st.E.find(e=>/PLANETA/.test(normTxt(e.nombre)));qrp.emp=pl?pl.id:(st.E[0]?st.E[0].id:null);
+  try{const a=JSON.parse(localStorage.getItem('qrp_aj')||'null');if(a&&!qrp.listo){qrp.aj.x=+a.x||0;qrp.aj.y=+a.y||0;}}catch(e){}
+  try{const g=JSON.parse(localStorage.getItem('qrp_geo451')||'null');if(g&&!qrp.listo)Object.keys(QRP_GEO0).forEach(k=>{if(+g[k]>0)qrp.geo[k]=+g[k];});}catch(e){}
+  qrp.listo=true;
+  if(qrb.inicio==null)qrb.inicio=1;
+  qrbRender();
+}
+// Productos de Planeta que van por bandeja (empanadas con más de 1 unidad por bandeja) con su dato de artículo.
+function qrbGrupos(){
+  const out=[];
+  qrpProductos().forEach(g=>{
+    const prs=[];
+    g.prs.forEach(p=>{
+      qrpPresDe[p.id]=g.pres;
+      const d=qrpDatosProd(p);if(!d.ok)return;
+      const f=pedFactorMp(d.mp);if(!(f>1))return;
+      prs.push({p,d,f});
+    });
+    if(prs.length)out.push({area:g.area,prs});
+  });
+  return out;
+}
+// Bandejas de un producto: [unidades de cada una] (primero las completas, después las parciales) + parciales mal escritos.
+function qrbBandejas(pid,def){
+  const o=qrb.q[pid]||{};
+  const n=Math.max(0,parseInt(o.n)||0);
+  const u=parseFloat(String(o.u==null?'':o.u).replace(',','.'))||def;
+  const l=[];for(let i=0;i<n;i++)l.push(u);
+  let mal='';
+  String(o.x||'').split(/[\s,;]+/).filter(Boolean).forEach(t=>{
+    const m=t.match(/^(\d+)[x×*](\d+(?:[.,]\d+)?)$/i);
+    if(!m){mal=t;return;}
+    const c=parseInt(m[1]),uu=parseFloat(m[2].replace(',','.'));
+    for(let i=0;i<c;i++)l.push(uu);
+  });
+  return{l,mal,u};
+}
+function qrbResumen(){
+  let nb=0,nu=0;
+  qrbGrupos().forEach(g=>g.prs.forEach(({p,f})=>{const r=qrbBandejas(p.id,f);nb+=r.l.length;nu+=r.l.reduce((a,v)=>a+v,0);}));
+  const cap=qrpCap(),ini=Math.min(cap,Math.max(1,parseInt(qrb.inicio)||1)),disp=cap+1-ini;
+  const hojas=nb?1+Math.max(0,Math.ceil((nb-disp)/cap)):0;
+  const r=document.getElementById('qrb-resumen');
+  if(r)r.innerHTML=nb?`<b>${nb}</b> etiqueta${nb>1?'s':''} (una por bandeja) · <b>${nu.toLocaleString('es-AR')}</b> unidades · ${hojas} hoja${hojas>1?'s':''}`:'Sin bandejas: poné cantidades en la lista.';
+  const d=document.getElementById('qrb-disp');if(d)d.textContent=disp;
+}
+function qrbRender(){
+  const el=document.getElementById('plan-sub-qrb');if(!el)return;
+  const inp='padding:5px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
+  let h=`<div class="alert alert-info" style="margin-bottom:10px"><i class="ti ti-info-circle"></i> <span>Un QR <b>distinto por bandeja</b>: lleva el código de Flexxus, el nombre, la tanda de impresión (fecha y hora), el número de bandeja (3/16) y las unidades (la tanda va solo dentro del QR). Abajo de cada etiqueta sale el <b>lote</b> del producto, igual que en Variedad: día de relleno - día de cierre - mes. Si una bandeja se escanea dos veces, la app <b>Control Bandejas</b> la rechaza. En <b>Completas</b> poné cuántas bandejas llenas (unidades por defecto 24; 36 la J) y en <b>Parciales</b> las que van con otra cantidad, escritas como <b>cantidad x unidades</b>: <b>5x12 1x3</b> = 5 bandejas de 12 u. y 1 de 3 u. Hoja y ajuste de impresora: los de Impresión QR / Variedad (${qrp.geo.cols}×${qrp.geo.filas} = ${qrpCap()} por hoja).</span></div>
+  <div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:10px;flex-wrap:wrap">
+    <label style="font-size:12px;color:var(--text2)">Posición de inicio en la hoja<br><input type="number" min="1" max="${qrpCap()}" value="${qrb.inicio}" oninput="qrb.inicio=this.value;qrbResumen()" style="${inp};width:90px"/></label>
+    <div style="font-size:12px;color:var(--text2)">Disponibles<br><b id="qrb-disp" style="font-size:15px;color:var(--text)"></b></div>
+    <span style="width:1px;align-self:stretch;background:var(--border)"></span>
+    <label style="font-size:12px;color:var(--text2)">Día de cierre<br><input type="number" min="1" max="31" value="${qrp.g.dc}" oninput="qrbSetG('dc',this.value)" style="${inp};width:78px"/></label>
+    <label style="font-size:12px;color:var(--text2)" title="Para los productos de relleno caliente: el día anterior (el lunes, el sábado)">Relleno caliente<br><input type="number" min="1" max="31" value="${qrp.g.drC}" oninput="qrbSetG('drC',this.value)" style="${inp};width:100px"/></label>
+    <div style="font-size:12px;color:var(--text2)" title="Para los productos de relleno frío el día de relleno es el mismo día de cierre">Relleno frío<br><b style="font-size:14px;color:var(--text)">= día de cierre</b></div>
+    <label style="font-size:12px;color:var(--text2)">Mes<br><input type="number" min="1" max="12" value="${qrp.g.mes}" oninput="qrbSetG('mes',this.value)" style="${inp};width:70px"/></label>
+    <button class="btn btn-xs" onclick="qrpResetG();qrbRender()" title="Volver a los valores de hoy (cierre = hoy; relleno caliente = ayer, el lunes el sábado)"><i class="ti ti-refresh"></i> Hoy</button>
+    <input type="text" placeholder="🔍 Buscar producto o alias..." value="${remEsc(qrb.filtro)}" oninput="qrb.filtro=this.value;qrbFiltrar()" style="${inp};min-width:220px"/>
+    <span id="qrb-resumen" style="font-size:13px"></span>
+    <span style="flex:1"></span>
+    <button class="btn btn-sm" onclick="qrbLimpiar()"><i class="ti ti-eraser"></i> Limpiar cantidades</button>
+    <button class="btn btn-primary btn-sm" onclick="qrbImprimir()"><i class="ti ti-printer"></i> Imprimir etiquetas de bandeja</button>
+  </div>`;
+  const grupos=qrbGrupos();
+  if(!grupos.length)h+='<div class="empty"><i class="ti ti-packages"></i> No encontré productos de Planeta con código Flexxus que vayan por bandeja.</div>';
+  grupos.forEach(({area,prs})=>{
+    h+=`<div class="stock-card qrb-area" style="margin-bottom:10px"><div style="padding:7px 14px;background:var(--bg2);border-bottom:.5px solid var(--border);font-size:12px;font-weight:700;color:var(--blue);letter-spacing:.03em">${remEsc(area.nombre)}</div>
+    <table class="stock-tbl"><thead><tr><th style="width:90px">Alias</th><th>Producto</th><th style="width:92px;text-align:center">Completas</th><th style="width:96px;text-align:center">Unid. c/u</th><th style="width:150px;text-align:center">Parciales (cant x unid)</th><th style="width:120px;text-align:right">Bandejas / unid.</th><th style="width:70px;text-align:center">Día relleno</th><th style="width:70px;text-align:center">Día cierre</th><th style="width:60px;text-align:center">Mes</th><th style="width:84px;text-align:center">Lote</th></tr></thead><tbody>`;
+    prs.forEach(({p,d,f})=>{
+      const q=qrb.q[p.id]||{};
+      const qd=qrp.q[p.id]||{};
+      const ci=(c,mx,w)=>`<input type="number" min="1" max="${mx}" value="${qd[c]!=null?qd[c]:''}" placeholder="${qrpDef(p.id,c)}" data-c="${c}" oninput="qrbSetD('${p.id}','${c}',this.value)" style="${inp};width:${w}px;text-align:center"/>`;
+      const txt=(p.nombre+' '+d.alias+' '+(d.mp.codigo||'')).toLowerCase().replace(/"/g,'&quot;');
+      h+=`<tr class="qrb-row" data-id="${p.id}" data-txt="${txt}"><td><span style="font-family:monospace;font-weight:700;background:var(--bg2);border-radius:4px;padding:1px 6px">${remEsc(d.alias)}</span></td>
+      <td>${remEsc(p.nombre)}<div style="font-size:10.5px;color:var(--text2)">${remEsc(d.mp.codigo)}</div></td>
+      <td style="text-align:center"><input type="number" min="0" step="1" value="${q.n!=null?q.n:''}" placeholder="0" oninput="qrbSetQ('${p.id}','n',this.value)" style="${inp};width:70px;text-align:center"/></td>
+      <td style="text-align:center"><input type="text" inputmode="decimal" value="${q.u!=null?remEsc(q.u):''}" placeholder="${f}" oninput="qrbSetQ('${p.id}','u',this.value)" style="${inp};width:70px;text-align:center"/></td>
+      <td style="text-align:center"><input type="text" id="qrb-x-${p.id}" value="${q.x!=null?remEsc(q.x):''}" placeholder="ej. 5x12 1x3" oninput="qrbSetQ('${p.id}','x',this.value)" style="${inp};width:130px;text-align:center"/></td>
+      <td style="text-align:right;font-weight:600;font-size:12px" id="qrb-t-${p.id}"></td>
+      <td style="text-align:center">${ci('dr',31,58)}</td><td style="text-align:center">${ci('dc',31,58)}</td><td style="text-align:center">${ci('mes',12,50)}</td>
+      <td style="text-align:center;font-weight:700" id="qrb-cod-${p.id}">${qrpCodigo(p.id)}</td></tr>`;
+    });
+    h+='</tbody></table></div>';
+  });
+  el.innerHTML=h;
+  qrbGrupos().forEach(g=>g.prs.forEach(({p,f})=>qrbFila(p.id,f)));
+  qrbResumen();qrbFiltrar();
+}
+function qrbFila(pid,f){
+  const r=qrbBandejas(pid,f),t=document.getElementById('qrb-t-'+pid),x=document.getElementById('qrb-x-'+pid);
+  if(x)x.style.borderColor=r.mal?'var(--red)':'';
+  if(x)x.title=r.mal?'No entiendo "'+r.mal+'": escribilo como cantidad x unidades, por ejemplo 5x12':'';
+  if(t)t.innerHTML=r.l.length?`${r.l.length} · ${r.l.reduce((a,v)=>a+v,0).toLocaleString('es-AR')} u.`:'—';
+}
+function qrbSetQ(pid,c,v){
+  const o=qrb.q[pid]=qrb.q[pid]||{};
+  if(v===''||v==null)delete o[c];else o[c]=v;
+  const g=qrbGrupos();let f=24;g.forEach(x=>x.prs.forEach(r=>{if(r.p.id===pid)f=r.f;}));
+  qrbFila(pid,f);qrbResumen();
+}
+function qrbFiltrar(){
+  const f=(qrb.filtro||'').toLowerCase().trim();
+  document.querySelectorAll('#plan-sub-qrb tr.qrb-row').forEach(tr=>{tr.style.display=(!f||tr.dataset.txt.includes(f))?'':'none';});
+  document.querySelectorAll('#plan-sub-qrb .qrb-area').forEach(c=>{const v=[...c.querySelectorAll('tr.qrb-row')].some(t=>t.style.display!=='none');c.style.display=v?'':'none';});
+}
+function qrbLimpiar(){qrb.q={};qrbRender();}
+function qrbSetG(c,v){
+  const n=parseInt(v);if(!(n>0))return;qrp.g[c]=n;
+  document.querySelectorAll('#plan-sub-qrb tr.qrb-row input[data-c]').forEach(i=>{const tr=i.closest('tr');i.placeholder=qrpDef(tr.dataset.id,i.dataset.c);});
+  document.querySelectorAll('#plan-sub-qrb tr.qrb-row').forEach(tr=>{const c=document.getElementById('qrb-cod-'+tr.dataset.id);if(c)c.textContent=qrpCodigo(tr.dataset.id);});
+}
+function qrbSetD(pid,c,v){
+  const o=qrp.q[pid]=qrp.q[pid]||{};
+  if(v===''||v==null)delete o[c];else o[c]=parseInt(v);
+  const cc=document.getElementById('qrb-cod-'+pid);if(cc)cc.textContent=qrpCodigo(pid);
+}
+function qrbTanda(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return p(d.getDate())+p(d.getMonth()+1)+String(d.getFullYear()).slice(2)+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+}
+// Texto del QR de una bandeja (puro, sin tildes ni barras verticales dentro del nombre).
+function qrbTexto(mp,tanda,b,n,u){
+  const sinTil=t=>String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\|/g,' ').replace(/\s+/g,' ').trim();
+  return sinTil(mp.codigo)+'|'+sinTil(mp.nombre)+'|T'+tanda+'|B'+b+'/'+n+'|U'+String(u).replace(',','.');
+}
+async function qrbImprimir(){
+  const lista=[];
+  for(const g of qrbGrupos())for(const {p,d,f} of g.prs){
+    const r=qrbBandejas(p.id,f);
+    if(r.mal){alert('Revisá los parciales de '+p.nombre+': no entiendo "'+r.mal+'" (escribilo como 5x12).');return;}
+    if(r.l.some(v=>!(v>0))){alert('Revisá las unidades de '+p.nombre+'.');return;}
+    if(r.l.length){const cod=qrpCodigo(p.id);if(cod.split('-').map(Number).some(v=>!(v>0))){alert('Revisá los días y el mes de '+p.nombre+'.');return;}lista.push({p,d,l:r.l,cod});}
+  }
+  if(!lista.length){alert('Poné la cantidad de bandejas de algún producto.');return;}
+  try{await ensureQrLib();}catch(e){alert('No pude cargar el generador de QR (¿sin internet?).');return;}
+  const tanda=qrbTanda();
+  const etiquetas=[];
+  lista.forEach(x=>x.l.forEach((u,i)=>etiquetas.push({x,b:i+1,n:x.l.length,u})));
+  if(etiquetas.length>400&&!confirm('Son '+etiquetas.length+' etiquetas ('+Math.ceil(etiquetas.length/qrpCap())+' hojas). ¿Seguro?'))return;
+  for(let i=0;i<etiquetas.length;i++){
+    const e=etiquetas[i];
+    if(i%10===0)ss('saving','Generando QR '+(i+1)+' de '+etiquetas.length+'...');
+    e.img=await qrpQrImg(qrbTexto(e.x.d.mp,tanda,e.b,e.n,e.u));
+  }
+  const G=qrp.geo,cap=qrpCap();
+  const ini=Math.min(cap,Math.max(1,parseInt(qrb.inicio)||1));
+  const hojas=[];let pos=ini-1,cur=new Array(cap).fill(null);
+  etiquetas.forEach(e=>{if(pos>=cap){hojas.push(cur);cur=new Array(cap).fill(null);pos=0;}cur[pos++]=e;});
+  hojas.push(cur);
+  const celda=e=>{
+    if(!e)return'<div class="c"></div>';
+    const a=e.x.d.alias,fs=a.length<=3?14:a.length<=5?12:a.length<=8?10:8;
+    return`<div class="c"><img src="${e.img}"/><div class="t"><div class="a" style="font-size:${fs}pt">${remEsc(a)}</div><div class="bn">Band. ${e.b}/${e.n}</div><div class="un">${String(e.u).replace('.',',')} u.</div><div class="tn">${remEsc(e.x.cod)}</div></div></div>`;
+  };
+  const sheets=hojas.map(c=>`<div class="sh"><div class="gr">${c.map(celda).join('')}</div></div>`).join('');
+  qrpVentana(sheets,'Etiquetas QR de bandejas',G,'.bn{font-weight:700;font-size:8.5pt;line-height:1.1;white-space:nowrap}.un{font-weight:700;font-size:8pt;line-height:1.1;white-space:nowrap}.tn{font-weight:700;font-size:9pt;line-height:1.1;white-space:nowrap;margin-top:.3mm}');
+  ss('online',etiquetas.length+' etiquetas de bandeja en '+hojas.length+' hoja'+(hojas.length>1?'s':'')+' (tanda '+tanda+')');
 }
 
 async function initPlanillas(){
@@ -27425,17 +27664,135 @@ let remHistorial=[];
 let remDetalle=null; // {remito,items} cuando se abre uno del historial
 let remFiltroHist='';
 
+// ===== v4.470: Remitos > Control de pedidos =====
+// Compara, por local y fecha, lo que hay dentro de los carros ARMADOS en la app Control Bandejas (tabla control_bandejas, fila 'fecha|LOCAL')
+// contra lo cargado en Envío a locales (tabla envios_locales), en unidades. Verde = coincide; rojo = revisar ese producto.
+// Los carros escaneados después en modo Controlar (filas 'C|fecha|LOCAL') solo se muestran como "controlados".
+let ctl={fecha:'',locales:{},cargando:false,err:''};
+const ctlKey=a=>normTxt(String(a==null?'':a).replace(/\s*-?\s*(unidad|caja)\s*$/i,'').trim());
+const ctlR2=n=>Math.round(n*100)/100;
+const ctlFmt=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:2});
+async function ctlInit(){
+  const cont=document.getElementById('rem-content');if(!cont)return;
+  if(!ctl.fecha)ctl.fecha=envHoy();
+  await ctlCargar();
+}
+async function ctlCargar(){
+  const cont=document.getElementById('rem-content');if(!cont)return;
+  ctl.cargando=true;ctl.err='';ctlRender();
+  const fecha=ctl.fecha;
+  let keysRef=null;
+  try{await cgCargarCfg();}catch(e){}
+  try{await cargarDistribucionPlaneta();keysRef=new Set(distMapearLista(distPlanetaOrdenados().map(x=>x.mp),'ref').map(m=>ctlKey(m.alias||m.sigla||m.nombre)).filter(Boolean));}catch(e){keysRef=null;}
+  let cant={},hayEnvio=false;
+  try{const r=await get('envios_locales','id=eq.'+encodeURIComponent(fecha));if(r&&r[0]&&r[0].cantidades&&typeof r[0].cantidades==='object'){cant=r[0].cantidades;hayEnvio=true;}}catch(e){ctl.err='No pude leer Envío a locales: '+String((e&&e.message)||e).slice(0,200);}
+  const out={};
+  for(const loc of ENV_COLS){
+    let arm=[],ctrl=[],errT='';
+    try{
+      const r=await get('control_bandejas','id=in.('+encodeURIComponent('"'+fecha+'|'+loc+'","C|'+fecha+'|'+loc+'"')+')');
+      (r||[]).forEach(x=>{if(String(x.id).startsWith('C|'))ctrl=x.carros||[];else arm=x.carros||[];});
+    }catch(e){errT=String((e&&e.message)||e);}
+    const armados=arm.filter(c=>c&&c.items&&Object.keys(c.items).length);
+    const idsCtrl=new Set(ctrl.map(c=>c.id));
+    // unidades cargadas en Envío a locales (por alias, sumando Caja + Unidad), solo productos refrigerados
+    const env={};
+    mpData.forEach(m=>{const k=ctlKey(m.alias||m.sigla||'');if(!k)return;if(keysRef&&!keysRef.has(k))return;const d=cant[String(m.id)];const n=envNum(d&&d[loc]);if(n==null||n===0)return;env[k]=(env[k]||0)+n;});
+    const keys=new Set(Object.keys(env));
+    armados.forEach(c=>Object.keys(c.items||{}).forEach(k=>{if((Number(c.items[k].b)||0)>0)keys.add(k);}));
+    const filas=[...keys].map(k=>{
+      const mp=mpData.find(m=>ctlKey(m.alias||m.sigla||'')===k);
+      const fac=pedFactorMp(mp)||1;
+      const carros=armados.filter(c=>c.items&&c.items[k]&&Number(c.items[k].b)>0).map(c=>({n:c.nombre,u:ctlR2(c.items[k].b*(c.items[k].f||fac))}));
+      const u=ctlR2(carros.reduce((x,c)=>x+c.u,0));
+      const sis=ctlR2(env[k]||0);const dif=ctlR2(u-sis);
+      let ok=false,txt='';
+      if(!hayEnvio||!Object.keys(env).length)txt='Sin envío cargado';
+      else if(Math.abs(dif)<0.5){ok=true;txt='OK';}
+      else if(u>0&&sis===0)txt='No está cargado en el sistema';
+      else if(u===0)txt='Está en el sistema y no en los carros';
+      else if(dif<0)txt='Faltan '+ctlFmt(-dif)+' u. en los carros';
+      else txt='Sobran '+ctlFmt(dif)+' u. en los carros';
+      const mpAl=mp?(mp.alias||mp.sigla||mp.nombre):k;
+      return{k,al:String(mpAl).replace(/\s*-?\s*(unidad|caja)\s*$/i,'').trim(),u,sis,dif,carros,ok,txt};
+    });
+    const hayEnv=hayEnvio&&Object.keys(env).length>0;
+    filas.sort((a,b)=>(a.ok-b.ok)||String(a.al).localeCompare(String(b.al),'es',{numeric:true}));
+    const sinCerrar=armados.filter(c=>!c.cerrado).map(c=>c.nombre);
+    const nCtrl=armados.filter(c=>idsCtrl.has(c.id)).length;
+    out[loc]={arm:armados.length,ctrl:armados,nCtrl,sinCerrar,filas,hayEnv,malos:filas.filter(f=>!f.ok).length,errT};
+  }
+  if(fecha!==ctl.fecha)return;
+  ctl.locales=out;ctl.cargando=false;ctlRender();
+}
+function ctlCambiarFecha(v){if(!v)return;ctl.fecha=v;ctlCargar();}
+function ctlRender(){
+  const cont=document.getElementById('rem-content');if(!cont||remVista!=='control')return;
+  let h=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><label style="font-size:13px;color:var(--text2)">Fecha</label><input type="date" value="${remEsc(ctl.fecha)}" onchange="ctlCambiarFecha(this.value)" style="padding:6px 8px"/><button class="btn" onclick="ctlCargar()"><i class="ti ti-refresh"></i> Actualizar</button><span style="font-size:12px;color:var(--text3)">Carros armados en la app Control Bandejas vs lo cargado en Envío a locales (lo que producción dijo que mandó a cada local), en unidades.</span></div>`;
+  if(ctl.err)h+=`<div class="alert alert-info" style="display:block;margin-bottom:10px">${remEsc(ctl.err)}</div>`;
+  if(ctl.cargando){cont.innerHTML=h+'<div class="empty"><span class="spinner spinner-dark"></span></div>';return;}
+  ENV_COLS.forEach(loc=>{
+    const d=ctl.locales[loc];if(!d)return;
+    const sinCtrl=!d.ctrl.length;
+    let badge;
+    if(sinCtrl)badge=`<span style="background:#eee;color:#555;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700">Sin carros armados</span>`;
+    else if(!d.hayEnv)badge=`<span style="background:#eee;color:#555;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700">Sin envío cargado</span>`;
+    else if(d.malos)badge=`<span style="background:#f7a8a8;color:#5a0a0a;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700">${d.malos} para revisar</span>`;
+    else badge=`<span style="background:#c5e3a0;color:#1f3d08;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700">Todo coincide ✓</span>`;
+    h+=`<div style="border:.5px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">${remEsc(loc)}</b>${badge}<span style="font-size:12px;color:var(--text2)">${d.ctrl.length} carro${d.ctrl.length===1?'':'s'} armado${d.ctrl.length===1?'':'s'}${d.nCtrl?' · '+d.nCtrl+' controlado'+(d.nCtrl===1?'':'s')+' en despacho':''}</span>${d.sinCerrar.length?`<span style="font-size:12px;color:#8a4b00;font-weight:700">Sin cerrar: ${remEsc(d.sinCerrar.join(', '))}</span>`:''}<span style="flex:1"></span>${d.filas.length?`<button class="btn" onclick="ctlImprimir('${remEsc(loc)}')"><i class="ti ti-printer"></i> Imprimir</button>`:''}</div>`;
+    if(d.errT)h+=`<div style="font-size:12px;color:var(--red);margin-top:6px">No pude leer los carros: ${remEsc(d.errT.slice(0,200))}</div>`;
+    if(d.filas.length&&!sinCtrl||d.filas.length&&d.hayEnv){
+      h+=`<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px"><thead><tr style="text-align:left;color:var(--text2);font-size:11px;text-transform:uppercase"><th style="padding:4px 6px">Producto</th><th style="padding:4px 6px;text-align:right">Carros (u.)</th><th style="padding:4px 6px;text-align:right">Sistema (u.)</th><th style="padding:4px 6px;text-align:right">Dif.</th><th style="padding:4px 6px">Estado</th></tr></thead><tbody>`+d.filas.map(f=>`<tr style="background:${d.hayEnv?(f.ok?'#eaf6dc':'#fbdcdc'):'transparent'};border-top:.5px solid var(--border)"><td style="padding:5px 6px"><b>${remEsc(f.al)}</b><div style="font-size:11px;color:var(--text2)">${f.carros.length?f.carros.map(c=>remEsc(c.n)+': '+ctlFmt(c.u)).join(' · '):'En ningún carro'}</div></td><td style="padding:5px 6px;text-align:right"><b>${ctlFmt(f.u)}</b></td><td style="padding:5px 6px;text-align:right"><b>${d.hayEnv?ctlFmt(f.sis):'—'}</b></td><td style="padding:5px 6px;text-align:right">${d.hayEnv?(f.ok?'0':(f.dif>0?'+':'')+ctlFmt(f.dif)):''}</td><td style="padding:5px 6px">${d.hayEnv?(f.ok?'<span style="color:#27500A;font-weight:700">OK ✓</span>':'<b style="color:#a01616">Revisar: '+remEsc(f.txt)+'</b>'):''}</td></tr>`).join('')+`</tbody></table>`;
+    }else if(sinCtrl)h+=`<div style="font-size:12px;color:var(--text3);margin-top:6px">Todavía no se armó ningún carro de este local en la app (Control Bandejas > Armar carro).</div>`;
+    h+='</div>';
+  });
+  cont.innerHTML=h;
+}
+function ctlImprimir(loc){
+  const d=ctl.locales[loc];if(!d||!d.filas.length){alert('No hay nada para imprimir.');return;}
+  const w=window.open('','_blank');
+  if(!w){alert('El navegador bloqueó la ventana de impresión. Permitila para este sitio.');return;}
+  const filas=d.filas.map(f=>`<tr class="${d.hayEnv?(f.ok?'ok':'bad'):''}"><td><b>${remEsc(f.al)}</b><div class="s">${f.carros.length?f.carros.map(c=>remEsc(c.n)+': '+ctlFmt(c.u)).join(' · '):'En ningún carro'}</div></td><td class="n">${ctlFmt(f.u)}</td><td class="n">${d.hayEnv?ctlFmt(f.sis):'—'}</td><td class="n">${d.hayEnv?(f.ok?'0':(f.dif>0?'+':'')+ctlFmt(f.dif)):''}</td><td>${d.hayEnv?(f.ok?'OK':'<b>'+remEsc(f.txt)+'</b>'):''}</td><td class="c">${d.hayEnv&&!f.ok?'☐':''}</td></tr>`).join('');
+  const res=!d.hayEnv?'Sin envío cargado en el sistema':d.malos?d.malos+' producto'+(d.malos>1?'s':'')+' para revisar':'Todo coincide ✓';
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Control de pedidos ${remEsc(loc)} ${envFechaFmt(ctl.fecha)}</title><style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{background:#fff;font-family:Arial,Helvetica,sans-serif;color:#000}
+  .sh{width:210mm;min-height:297mm;padding:10mm}
+  .l{font-size:13pt;font-weight:700}.t{font-size:22pt;font-weight:800;margin:1mm 0}.d{font-size:11pt}
+  .r{margin:4mm 0;padding:3mm 4mm;border-radius:2mm;font-size:13pt;font-weight:800}
+  .r.ok{background:#c5e3a0}.r.bad{background:#f7a8a8}.r.na{background:#eee}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:9pt;text-align:left;border-bottom:.5mm solid #000;padding:1.2mm}
+  th.n,td.n{text-align:right}td.c{text-align:center;font-size:14pt}
+  td{font-size:10pt;padding:1.4mm;border-bottom:.2mm solid #999;vertical-align:top}
+  td .s{font-size:8pt;color:#444;margin-top:.5mm}
+  tr.ok td{background:#dff0c8}tr.bad td{background:#f9c4c4}
+  .f{margin-top:5mm;font-size:8.5pt;color:#444}
+  .np{font:14px Arial;background:#fff7e0;border-bottom:1px solid #e0c060;padding:12px 16px;position:sticky;top:0;z-index:5}
+  .np button{font:600 14px Arial;padding:8px 18px;margin-left:12px;border-radius:6px;border:0;background:#111;color:#fff;cursor:pointer}
+  @media screen{body{background:#ddd}.sh{margin:12px auto;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3)}}
+  @media print{.np{display:none}@page{size:A4 portrait;margin:0}}
+  </style></head><body><div class="np">Control de pedidos en <b>A4</b> · escala 100%. <button onclick="window.print()">Imprimir</button></div>
+  <div class="sh"><div class="l">${remEsc(loc)}</div><div class="t">Control de pedidos</div><div class="d">${envFechaFmt(ctl.fecha)} · ${d.ctrl.length} carro${d.ctrl.length===1?'':'s'}: ${d.ctrl.map(c=>remEsc(c.nombre)).join(', ')||'—'}</div>
+  <div class="r ${!d.hayEnv?'na':d.malos?'bad':'ok'}">${res}</div>
+  <table><thead><tr><th>Producto</th><th class="n">Carros (u.)</th><th class="n">Sistema (u.)</th><th class="n">Dif.</th><th>Estado</th><th class="c">Rev.</th></tr></thead><tbody>${filas}</tbody></table>
+  <div class="f">Verde: las unidades de los carros coinciden con lo cargado en Envío a locales. Rojo: revisar ese producto (carro o carga en el sistema).</div></div></body></html>`);
+  w.document.close();
+}
 function initRemitos(){
   if(remVista==='envios'){envInit();return;}
   if(remVista==='difped'){pedInit('dif');return;}
+  if(remVista==='control'){ctlInit();return;}
   if(remVista==='config'){remCorreoCfgInit();return;}
   remRender();
 }
 function remIrVista(v){
   remVista=v;
-  ['subir','historial','envios','difped','config'].forEach(x=>document.getElementById('remtab-'+x).classList.toggle('active',x===v));
+  ['subir','historial','envios','difped','control','config'].forEach(x=>document.getElementById('remtab-'+x).classList.toggle('active',x===v));
   if(v==='envios'){envInit();return;}
   if(v==='difped'){pedInit('dif');return;}
+  if(v==='control'){ctlInit();return;}
   if(v==='config'){remCorreoCfgInit();return;}
   if(v==='historial'){remDetalle=null;remCargarHistorial();}
   remRender();
@@ -27445,6 +27802,7 @@ function remRender(){
   if(!cont)return;
   if(remVista==='config')return; // v4.331: Configuración se dibuja sola (remCorreoCfgRender)
   if(remVista==='difped')return; // v4.367: se dibuja sola (pedRender)
+  if(remVista==='control')return; // v4.470: se dibuja sola (ctlRender)
   if(remVista==='envios')return; // v4.330: la pantalla "Envío a locales" se dibuja sola (envRender)
   if(remVista==='subir')cont.innerHTML=remRenderSubir();
   else if(remDetalle)cont.innerHTML=remRenderDetalle();
