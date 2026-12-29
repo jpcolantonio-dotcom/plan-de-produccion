@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.472</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.473</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -23649,6 +23649,18 @@ async function abrirEditarDistribucionPlaneta(){
   renderModalDistribucionPlaneta();
 }
 
+// v4.473: un mismo producto puede estar cargado varias veces en la lista (por unidad, caja de 48, caja de 24...). La planilla de Envío los junta
+// en una sola fila, así que quitar solo uno parecía no hacer nada. Ahora el editor muestra UNA fila por producto y la X saca todas sus variantes.
+function distClaveGrupo(mp){
+  const n=String((mp&&mp.nombre)||'');
+  if(/^EMPANADA/i.test(n.trim()))return 'E|'+distBaseNombre(n);
+  return 'A|'+(pedKeyAlias(mp&&(mp.alias||mp.sigla)||'')||String(mp&&mp.id));
+}
+function distGrupos(){
+  const g=new Map();
+  distPlanetaOrdenados().forEach(x=>{const k=distClaveGrupo(x.mp);if(!g.has(k))g.set(k,{mp:x.mp,rows:[]});g.get(k).rows.push(x.rowId);});
+  return [...g.values()];
+}
 function renderModalDistribucionPlaneta(){
   let overlay=document.getElementById('modal-dist-planeta');
   if(!overlay){
@@ -23657,11 +23669,11 @@ function renderModalDistribucionPlaneta(){
     overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
     document.body.appendChild(overlay);
   }
-  const items=distPlanetaOrdenados();
+  const items=distGrupos();
   const rows=items.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:.5px solid var(--border)">
     <span style="font-size:10px;color:var(--text3);width:60px;flex-shrink:0">${x.mp.codigo||''}</span>
-    <span style="font-size:13px;flex:1">${(x.mp.alias||x.mp.nombre||'').toString().replace(/</g,'&lt;')}</span>
-    <button class="btn btn-xs" onclick="quitarDeDistribucionPlaneta('${x.rowId}')" title="Quitar de la lista"><i class="ti ti-x"></i></button>
+    <span style="font-size:13px;flex:1">${(x.mp.alias||x.mp.nombre||'').toString().replace(/</g,'&lt;')}${x.rows.length>1?` <span style="font-size:10px;color:var(--text3)">(${x.rows.length} códigos del mismo producto)</span>`:''}</span>
+    <button class="btn btn-xs" onclick="quitarDeDistribucionPlaneta('${x.rows.join(',')}')" title="Quitar de la lista"><i class="ti ti-x"></i></button>
   </div>`).join('');
   overlay.innerHTML=`<div class="modal" style="width:420px;max-height:80vh;overflow-y:auto;display:flex;flex-direction:column">
     <div class="modal-title"><i class="ti ti-truck-delivery"></i> Distribución Planeta</div>
@@ -23692,12 +23704,16 @@ async function agregarADistribucionPlaneta(){
   }catch(e){alert('Error al agregar: '+e.message)}
 }
 
-async function quitarDeDistribucionPlaneta(rowId){
+async function quitarDeDistribucionPlaneta(rowIds){
+  const ids=String(rowIds).split(',').filter(Boolean);
   try{
-    await del('planilla_distribucion',rowId);
-    distPlanetaCache=distPlanetaCache.filter(x=>x.rowId!==rowId);
+    for(const id of ids)await del('planilla_distribucion',id);
+    // Se vuelve a leer lo guardado: si la base no dejó borrar (DELETE sin error pero sin efecto) se avisa en vez de mostrarlo como quitado.
+    await cargarDistribucionPlaneta();
+    const quedan=distPlanetaCache.filter(x=>ids.includes(String(x.rowId)));
     renderModalDistribucionPlaneta();
     envRefrescarLista();
+    if(quedan.length)alert('No se pudo quitar: la base de datos no permitió borrar esa fila (el producto sigue guardado).\n\nCorré este SQL en Supabase (SQL Editor) y probá de nuevo:\n\nalter table planilla_distribucion disable row level security;');
   }catch(e){alert('Error al quitar: '+e.message)}
 }
 
