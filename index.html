@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.476</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.479</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -5768,7 +5768,7 @@ function renderPlanEmpresa(eid, items){
       // hasta que se completen ambos en Maestro > Productos y Stock > Cajas.
       const xTanda=cajasTanda>0&&xCaja>0?cajasTanda*xCaja:0;
       if(xTanda>0){
-        const maxT=6;let opts='';
+        const maxT=9;let opts='';
         for(let t2=0;t2<=maxT;t2++){
           // v4.358: las cajas por tanda pueden ser decimales (ej. 4,2): las unidades del plan se redondean a entero
           const val=Math.round(t2*xTanda);
@@ -9612,16 +9612,26 @@ function mpQrDataUrl(texto,px){
     }catch(e){document.body.removeChild(div);res('');}
   });
 }
+// v4.478: los QR de Configuración se dibujan solo cuando la fila entra en pantalla (antes se generaban los
+// ~2400 de golpe al abrir la pestaña, y eso trababa el navegador varios segundos).
+// v4.479: Planificación -> desplegable de tandas llega hasta 9T (antes 6T)
+let mpQrObs=null;
+function mpQrUno(c){
+  if(c.dataset.ok)return;
+  const mp=mpData.find(m=>m.id===c.dataset.id);if(!mp||!mp.codigo)return;
+  c.innerHTML='';
+  try{new window.QRCode(c,{text:mpQrTexto(mp),width:44,height:44,correctLevel:window.QRCode.CorrectLevel.M});c.dataset.ok='1';}catch(e){}
+}
 async function mpQrPintar(){
   const celdas=[...document.querySelectorAll('#mp-list-content .mp-qr')];
   if(!celdas.length)return;
   try{await ensureQrLib();}catch(e){celdas.forEach(c=>{c.innerHTML='<span style="font-size:10px;color:var(--text3)">sin lib</span>';});return;}
-  for(const c of celdas){
-    if(c.dataset.ok)continue;
-    const mp=mpData.find(m=>m.id===c.dataset.id);if(!mp||!mp.codigo)continue;
-    c.innerHTML='';
-    try{new window.QRCode(c,{text:mpQrTexto(mp),width:44,height:44,correctLevel:window.QRCode.CorrectLevel.M});c.dataset.ok='1';}catch(e){}
-  }
+  if(mpQrObs){mpQrObs.disconnect();mpQrObs=null;}
+  if(!('IntersectionObserver' in window)){celdas.forEach(mpQrUno);return;}
+  mpQrObs=new IntersectionObserver(es=>{
+    es.forEach(e=>{if(e.isIntersecting){mpQrUno(e.target);mpQrObs&&mpQrObs.unobserve(e.target);}});
+  },{rootMargin:'300px'});
+  celdas.forEach(c=>{if(!c.dataset.ok)mpQrObs.observe(c);});
 }
 async function mpQrVer(id){
   const mp=mpData.find(m=>m.id===id);if(!mp||!mp.codigo)return;
@@ -14546,8 +14556,10 @@ async function cgCargarCfg(){
     cg.cfg.areas=Array.isArray(d.areas)?d.areas.map(String):null;
     cg.cfg.alias=(d.alias&&typeof d.alias==='object')?d.alias:{};
     cg.cfg.claves=(d.claves&&typeof d.claves==='object')?d.claves:{};
+    cg.cfg.envCong=Array.isArray(d.envCong)?d.envCong.map(String):null; // v4.477: lista propia de Envío a locales > Congelados
+    cg.cfgOk=true;
     return true;
-  }catch(e){cg.err=String((e&&e.message)||e);return false;}
+  }catch(e){cg.err=String((e&&e.message)||e);cg.cfgOk=false;return false;}
 }
 // Salidas reales: remitos de Flexxus (Remitos) cuyo cliente es uno de los locales de congelado. Un mismo remito guardado varias
 // veces cuenta una sola vez (igual que Informes > Salidas); las notas de crédito vienen en negativo y devuelven stock.
@@ -14617,12 +14629,12 @@ function cgArmarSalidasRemitos(){
 }
 function cgTodosMovs(){return cg.movs.concat(cg.remMovs||[]);}
 async function cgGuardarCfg(){
-  if(!cg.puede){cgMsg('No se guarda: falta crear las tablas (ver SQL arriba)',true);return;}
+  if(!cg.puede){cgMsg('No se guarda: falta crear las tablas (ver SQL arriba)',true);return false;}
   try{
-    const res=await fetch(`${SB}/rest/v1/congelado_config?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:'cfg',datos:{locales:cg.cfg.locales,editado:!!cg.cfg.editado,areas:cg.cfg.areas,alias:cg.cfg.alias,claves:cg.cfg.claves},updated_at:new Date().toISOString()})});
+    const res=await fetch(`${SB}/rest/v1/congelado_config?on_conflict=id`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:'cfg',datos:{locales:cg.cfg.locales,editado:!!cg.cfg.editado,areas:cg.cfg.areas,alias:cg.cfg.alias,claves:cg.cfg.claves,envCong:Array.isArray(cg.cfg.envCong)?cg.cfg.envCong:undefined},updated_at:new Date().toISOString()})});
     if(!res.ok)throw new Error(await res.text());
-    cgMsg('Guardado ✓');
-  }catch(e){cgMsg('No se guardó: '+String((e&&e.message)||e).slice(0,160),true);}
+    cgMsg('Guardado ✓');return true;
+  }catch(e){cgMsg('No se guardó: '+String((e&&e.message)||e).slice(0,160),true);return false;}
 }
 function cgMsg(t,err){
   ['cg-msg','cgs-msg'].forEach(id=>{const el=document.getElementById(id);if(el){el.textContent=t||'';el.style.color=err?'var(--red)':'var(--text3)';}});
@@ -23671,7 +23683,7 @@ function distPresHtml(mp,print){
   return print?` <span style="font-weight:400;font-size:7.5pt;color:#555">· ${t}</span>`:` <span style="font-weight:600;font-size:11px;color:var(--text2)">· ${t}</span>`;
 }
 // v4.476: el editor lista cada código guardado (sin juntar) y, si en la planilla se ve con otro código, lo aclara.
-function distPresVista(){return(typeof remVista!=='undefined'&&remVista==='envios'&&typeof env!=='undefined'&&env.sub==='cong')?'cong':'ref';}
+function distPresVista(){const r=document.getElementById('env-root');return(typeof remVista!=='undefined'&&remVista==='envios'&&r&&r.offsetParent!==null&&typeof env!=='undefined'&&env.sub==='cong')?'cong':'ref';}
 function distNotaFila(mp,pres,conCaja){
   if(pres==='cong'&&/^EMPANADA/i.test(String(mp.nombre||'').trim())&&distUnidCaja(mp)===0&&conCaja.has(distBaseNombre(mp.nombre)))
     return 'no se muestra: ya hay una caja de este producto en la lista';
@@ -23680,6 +23692,7 @@ function distNotaFila(mp,pres,conCaja){
   return '';
 }
 function distFilasEditor(){
+  if(distPresVista()==='cong')return envListaCong().map(m=>({rowId:String(m.id),mp:m,nota:''}));
   const raw=distPlanetaCache.slice().sort((a,b)=>normTxt(a.mp.alias||a.mp.nombre).localeCompare(normTxt(b.mp.alias||b.mp.nombre),'es',{numeric:true})||String(a.mp.codigo).localeCompare(String(b.mp.codigo)));
   const pres=distPresVista(),conCaja=distBasesConCaja(raw.map(x=>x.mp));
   return raw.map(x=>({rowId:x.rowId,mp:x.mp,nota:distNotaFila(x.mp,pres,conCaja)}));
@@ -23700,7 +23713,7 @@ function renderModalDistribucionPlaneta(){
   </div>`).join('');
   overlay.innerHTML=`<div class="modal" style="width:420px;max-height:80vh;overflow-y:auto;display:flex;flex-direction:column">
     <div class="modal-title"><i class="ti ti-truck-delivery"></i> Distribución Planeta</div>
-    <div class="modal-sub">${items.length} producto${items.length!==1?'s':''} en la lista. Agregá por código (ID) o quitá con la X.</div>
+    <div class="modal-sub">${distPresVista()==='cong'?'<b>Lista de Locales congelados</b> (separada de la de refrigerados). ':(typeof remVista!=='undefined'&&remVista==='envios'&&document.getElementById('env-root')&&document.getElementById('env-root').offsetParent!==null?'<b>Lista de Locales refrigerados</b> (separada de la de congelados). ':'')}${items.length} producto${items.length!==1?'s':''} en la lista. Agregá por código (ID) o quitá con la X.</div>
     <div style="display:flex;gap:6px;margin:10px 0">
       <input type="text" id="dist-planeta-add-cod" inputmode="numeric" placeholder="Código (ID)..." style="flex:1;padding:6px 8px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)" onkeydown="if(event.key==='Enter')agregarADistribucionPlaneta()"/>
       <button class="btn btn-primary btn-sm" onclick="agregarADistribucionPlaneta()"><i class="ti ti-plus"></i> Agregar</button>
@@ -23718,6 +23731,17 @@ async function agregarADistribucionPlaneta(){
   if(!codigo)return;
   const m=mpData.find(x=>(x.codigo||'').toString().trim()===codigo);
   if(!m){alert(`No encontré en Configuración ningún producto con el código "${codigo}".`);return}
+  if(distPresVista()==='cong'){
+    if(!Array.isArray(cg.cfg.envCong))envListaCong();
+    if(!Array.isArray(cg.cfg.envCong))cg.cfg.envCong=[];
+    if(cg.cfg.envCong.map(String).includes(String(m.id))){alert('El código '+codigo+' ya está en la lista de congelados como "'+(m.alias||m.nombre||'')+'".');if(inp)inp.value='';return}
+    cg.cfg.envCong.push(String(m.id));
+    const ok=await cgGuardarCfg();
+    if(ok===false)alert('Se agregó, pero no se pudo guardar en la base: al recargar se pierde. Revisá el mensaje de arriba (tablas de congelado).');
+    renderModalDistribucionPlaneta();envRefrescarLista();
+    if(inp)inp.value='';
+    return;
+  }
   const yaFila=distPlanetaCache.find(x=>x.mp.id===m.id);
   if(yaFila){
     const f=distFilasEditor().find(x=>String(x.rowId)===String(yaFila.rowId));
@@ -23734,6 +23758,14 @@ async function agregarADistribucionPlaneta(){
 
 async function quitarDeDistribucionPlaneta(rowIds){
   const ids=String(rowIds).split(',').filter(Boolean);
+  if(distPresVista()==='cong'){
+    if(!Array.isArray(cg.cfg.envCong))envListaCong();
+    cg.cfg.envCong=(cg.cfg.envCong||[]).filter(x=>!ids.includes(String(x)));
+    const ok=await cgGuardarCfg();
+    if(ok===false)alert('Se quitó, pero no se pudo guardar en la base: al recargar vuelve a aparecer. Revisá el mensaje de arriba (tablas de congelado).');
+    renderModalDistribucionPlaneta();envRefrescarLista();
+    return;
+  }
   try{
     for(const id of ids)await del('planilla_distribucion',id);
     // Se vuelve a leer lo guardado: si la base no dejó borrar (DELETE sin error pero sin efecto) se avisa en vez de mostrarlo como quitado.
@@ -24009,9 +24041,19 @@ function envBannerSQL(){
     <div style="margin-top:8px;font-size:12px;color:var(--text2)">Paso 1 — tabla:</div><pre style="${pre}">${remEsc(ENV_SQL_TABLA)}</pre>
     <div style="font-size:12px;color:var(--text2)">Paso 2 — sin RLS (línea sola):</div><pre style="${pre}">${remEsc(ENV_SQL_RLS)}</pre></div>`;
 }
+// v4.477: Refrigerados y Congelados tienen listas de productos SEPARADAS (son artículos distintos). Refrigerados = planilla_distribucion (la de siempre, la misma
+// de Planillas > Distribución Planeta). Congelados = lista propia guardada en congelado_config (datos.envCong). La primera vez se arma con lo que se veía hasta
+// ahora (la lista compartida pasada a cajas) y desde ahí queda independiente: quitar algo de una no toca la otra.
+function envListaCong(){
+  const porAlias=(a,b)=>normTxt(a.alias||a.nombre).localeCompare(normTxt(b.alias||b.nombre),'es',{numeric:true});
+  if(Array.isArray(cg.cfg.envCong))return cg.cfg.envCong.map(id=>mpData.find(m=>String(m.id)===String(id))).filter(Boolean).sort(porAlias);
+  const sem=distMapearLista(distPlanetaOrdenados().map(x=>x.mp),'cong');
+  if(cg.cfgOk){cg.cfg.envCong=sem.map(m=>String(m.id));setTimeout(()=>{cgGuardarCfg();},0);}
+  return sem;
+}
 function envArmarItems(){
   const cong=env.sub==='cong';
-  const items=distMapearLista(distPlanetaOrdenados().map(x=>x.mp),cong?'cong':'ref');
+  const items=cong?envListaCong():distMapearLista(distPlanetaOrdenados().map(x=>x.mp),'ref');
   // Lo ya cargado con el código viejo (por unidad / caja de 48 de Atún y Sin sal) pasa al código nuevo, solo en las columnas que corresponden.
   let movio=false;
   items.forEach(m=>{
