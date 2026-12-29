@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.473</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.476</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -23602,6 +23602,8 @@ function distMpPresentacion(mp,pres){
   if(!mp||!/^EMPANADA/i.test(String(mp.nombre||'').trim()))return mp;
   const as=distEsAtunSinSal(mp.nombre);
   if(pres!=='cong'&&!as)return mp;
+  // v4.476: si el artículo ya es una CAJA (elegida a mano, ej. 'CAJA POR 24U.'), en congelados se respeta tal cual; solo Atún / Sin sal / JH siguen la regla fija de caja de 24.
+  if(pres==='cong'&&!as&&!distEsJH(mp.nombre)&&distUnidCaja(mp)>0)return mp;
   const objetivo=pres==='cong'?distCajaCong(mp.nombre):24; // ref: solo llega acá Atún / Sin sal
   if(distUnidCaja(mp)===objetivo)return mp;
   const base=distBaseNombre(mp.nombre);
@@ -23610,9 +23612,18 @@ function distMpPresentacion(mp,pres){
   if(!cand)return mp;
   return{...cand,alias:cand.alias||mp.alias||'',_legacyId:mp.id,_legacyTodo:as};
 }
+function distBasesConCaja(lista){
+  const o=new Set();
+  lista.forEach(m=>{if(/^EMPANADA/i.test(String((m&&m.nombre)||'').trim())&&distUnidCaja(m)>0)o.add(distBaseNombre(m.nombre));});
+  return o;
+}
 function distMapearLista(lista,pres){
   const vistos=new Set(),out=[];
-  lista.forEach(m=>{const x=distMpPresentacion(m,pres);if(vistos.has(x.id))return;vistos.add(x.id);out.push(x);});
+  const conCaja=pres==='cong'?distBasesConCaja(lista):null;
+  lista.forEach(m=>{
+    // v4.476: en congelados, si la lista ya tiene una caja de ese producto, la fila por unidad no se convierte sola en otra caja (evita que "vuelva" el código viejo).
+    if(conCaja&&/^EMPANADA/i.test(String(m.nombre||'').trim())&&distUnidCaja(m)===0&&conCaja.has(distBaseNombre(m.nombre)))return;
+    const x=distMpPresentacion(m,pres);if(vistos.has(x.id))return;vistos.add(x.id);out.push(x);});
   return out;
 }
 function distPlanetaOrdenados(){
@@ -23649,17 +23660,29 @@ async function abrirEditarDistribucionPlaneta(){
   renderModalDistribucionPlaneta();
 }
 
-// v4.473: un mismo producto puede estar cargado varias veces en la lista (por unidad, caja de 48, caja de 24...). La planilla de Envío los junta
-// en una sola fila, así que quitar solo uno parecía no hacer nada. Ahora el editor muestra UNA fila por producto y la X saca todas sus variantes.
-function distClaveGrupo(mp){
-  const n=String((mp&&mp.nombre)||'');
-  if(/^EMPANADA/i.test(n.trim()))return 'E|'+distBaseNombre(n);
-  return 'A|'+(pedKeyAlias(mp&&(mp.alias||mp.sigla)||'')||String(mp&&mp.id));
+// v4.475: al lado del alias se aclara cómo va el producto: "caja de 24", "caja de 48" o "por unidad" (empanadas), según el código que se ve.
+function distPresTxt(mp){
+  const n=distUnidCaja(mp);
+  if(n>0)return 'caja de '+n;
+  return /^EMPANADA/i.test(String((mp&&mp.nombre)||'').trim())?'por unidad':'';
 }
-function distGrupos(){
-  const g=new Map();
-  distPlanetaOrdenados().forEach(x=>{const k=distClaveGrupo(x.mp);if(!g.has(k))g.set(k,{mp:x.mp,rows:[]});g.get(k).rows.push(x.rowId);});
-  return [...g.values()];
+function distPresHtml(mp,print){
+  const t=distPresTxt(mp);if(!t)return'';
+  return print?` <span style="font-weight:400;font-size:7.5pt;color:#555">· ${t}</span>`:` <span style="font-weight:600;font-size:11px;color:var(--text2)">· ${t}</span>`;
+}
+// v4.476: el editor lista cada código guardado (sin juntar) y, si en la planilla se ve con otro código, lo aclara.
+function distPresVista(){return(typeof remVista!=='undefined'&&remVista==='envios'&&typeof env!=='undefined'&&env.sub==='cong')?'cong':'ref';}
+function distNotaFila(mp,pres,conCaja){
+  if(pres==='cong'&&/^EMPANADA/i.test(String(mp.nombre||'').trim())&&distUnidCaja(mp)===0&&conCaja.has(distBaseNombre(mp.nombre)))
+    return 'no se muestra: ya hay una caja de este producto en la lista';
+  const e=distMpPresentacion(mp,pres);
+  if(e&&e.id!==mp.id)return 'en la planilla se ve como '+(e.codigo||'')+(distUnidCaja(e)>0?' (caja de '+distUnidCaja(e)+')':'');
+  return '';
+}
+function distFilasEditor(){
+  const raw=distPlanetaCache.slice().sort((a,b)=>normTxt(a.mp.alias||a.mp.nombre).localeCompare(normTxt(b.mp.alias||b.mp.nombre),'es',{numeric:true})||String(a.mp.codigo).localeCompare(String(b.mp.codigo)));
+  const pres=distPresVista(),conCaja=distBasesConCaja(raw.map(x=>x.mp));
+  return raw.map(x=>({rowId:x.rowId,mp:x.mp,nota:distNotaFila(x.mp,pres,conCaja)}));
 }
 function renderModalDistribucionPlaneta(){
   let overlay=document.getElementById('modal-dist-planeta');
@@ -23669,11 +23692,11 @@ function renderModalDistribucionPlaneta(){
     overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
     document.body.appendChild(overlay);
   }
-  const items=distGrupos();
+  const items=distFilasEditor();
   const rows=items.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:.5px solid var(--border)">
     <span style="font-size:10px;color:var(--text3);width:60px;flex-shrink:0">${x.mp.codigo||''}</span>
-    <span style="font-size:13px;flex:1">${(x.mp.alias||x.mp.nombre||'').toString().replace(/</g,'&lt;')}${x.rows.length>1?` <span style="font-size:10px;color:var(--text3)">(${x.rows.length} códigos del mismo producto)</span>`:''}</span>
-    <button class="btn btn-xs" onclick="quitarDeDistribucionPlaneta('${x.rows.join(',')}')" title="Quitar de la lista"><i class="ti ti-x"></i></button>
+    <span style="font-size:13px;flex:1">${(x.mp.alias||x.mp.nombre||'').toString().replace(/</g,'&lt;')}${distPresHtml(x.mp)}${x.nota?`<div style="font-size:10.5px;color:#8a4b00;font-weight:600">${x.nota}</div>`:''}</span>
+    <button class="btn btn-xs" onclick="quitarDeDistribucionPlaneta('${x.rowId}')" title="Quitar este código de la lista"><i class="ti ti-x"></i></button>
   </div>`).join('');
   overlay.innerHTML=`<div class="modal" style="width:420px;max-height:80vh;overflow-y:auto;display:flex;flex-direction:column">
     <div class="modal-title"><i class="ti ti-truck-delivery"></i> Distribución Planeta</div>
@@ -23695,7 +23718,12 @@ async function agregarADistribucionPlaneta(){
   if(!codigo)return;
   const m=mpData.find(x=>(x.codigo||'').toString().trim()===codigo);
   if(!m){alert(`No encontré en Configuración ningún producto con el código "${codigo}".`);return}
-  if(distPlanetaCache.some(x=>x.mp.id===m.id)){alert('Ese producto ya está en la lista.');if(inp)inp.value='';return}
+  const yaFila=distPlanetaCache.find(x=>x.mp.id===m.id);
+  if(yaFila){
+    const f=distFilasEditor().find(x=>String(x.rowId)===String(yaFila.rowId));
+    alert('El código '+codigo+' ya está guardado en la lista como "'+(m.alias||m.nombre||'')+'"'+(f&&f.nota?' ('+f.nota+')':'')+'.\n\nBuscalo en el editor y, si no lo querés, quitalo con la X.');
+    if(inp)inp.value='';return;
+  }
   try{
     await ins('planilla_distribucion',{mp_id:m.id});
     await cargarDistribucionPlaneta();
@@ -24293,7 +24321,7 @@ function envRender(){
       const mp=env.items[i];const d=env.cant[String(mp.id)]||{};
       return`<tr>
         <td class="muted" style="font-size:11px">${remEsc(mp.codigo||'')}</td>
-        <td style="font-weight:600">${remEsc(mp.alias||mp.nombre||'')}</td>
+        <td style="font-weight:600">${remEsc(mp.alias||mp.nombre||'')}${distPresHtml(mp)}</td>
         ${envCols().map((c,ci)=>{const n=envNum(d[c]);return`<td style="padding:3px 4px;width:96px"><input id="env-in-${i}-${ci}" class="env-in" type="number" min="0" step="any" inputmode="decimal" data-c="${ci}" value="${n==null?'':n}" oninput="envSet(${i},${ci},this.value)" onkeydown="envKey(event,this)" onfocus="this.select()" style="width:100%;padding:5px 4px;font-size:13px;text-align:center;border:.5px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text)"/></td>`;}).join('')}
         <td id="env-tr-${i}" style="text-align:right;font-weight:700;width:80px"></td>
       </tr>`;
@@ -24387,7 +24415,7 @@ function envHtmlImpresion(){
     const t=envTotales(env.items,g.idxs,env.cant,envCols());
     const filas=g.idxs.map(i=>{
       const mp=env.items[i];const d=env.cant[String(mp.id)]||{};
-      return`<tr><td class="c-id">${remEsc(mp.codigo||'')}</td><td class="c-alias">${remEsc(mp.alias||mp.nombre||'')}</td>${envCols().map(c=>`<td class="c-suc">${envFmt(envNum(d[c]))}</td>`).join('')}<td class="c-tot">${envFmt(t.fila[String(mp.id)])}</td></tr>`;
+      return`<tr><td class="c-id">${remEsc(mp.codigo||'')}</td><td class="c-alias">${remEsc(mp.alias||mp.nombre||'')}${distPresHtml(mp,true)}</td>${envCols().map(c=>`<td class="c-suc">${envFmt(envNum(d[c]))}</td>`).join('')}<td class="c-tot">${envFmt(t.fila[String(mp.id)])}</td></tr>`;
     }).join('');
     const ultima=gi===grupos.length-1;
     return`<div class="hoja${ultima?'':' hoja-brk'}">
@@ -24888,7 +24916,7 @@ function pedRender(){
       const mp=ped.items[i];
       return`<tr>
         <td class="muted" style="font-size:11px">${remEsc(mp.codigo||'')}</td>
-        <td style="font-weight:600">${remEsc(mp.alias||mp.nombre||'')}</td>
+        <td style="font-weight:600">${remEsc(mp.alias||mp.nombre||'')}${distPresHtml(mp)}</td>
         ${ENV_COLS.map((c,ci)=>pedCeldaHtml(i,ci)).join('')}
         <td style="text-align:right;font-weight:700;width:70px">${fm(pedTotalFila(i))}</td>
       </tr>`;
