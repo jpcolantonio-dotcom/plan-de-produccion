@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.480</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.481</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -16302,56 +16302,72 @@ function cdpUnificar(deps,mps,asign,rows){
   return [...porMp.values()].map(it=>({...it,total:it.nCargados?Math.round(it.total*1000)/1000:null}));
 }
 
+// v4.481: hojas separadas Indiada / EEUU y solo Planeta (ver exportarCargaUnificadaExcel).
 // Excel del stock unificado (v4.406, a pedido sobre la hoja "Stock por producto — todos los depósitos": "acá necesito que sea un excel").
 // Misma información que la hoja impresa pero con una columna numérica por depósito y el Total como fórmula (suma de esas columnas).
 async function exportarCargaUnificadaExcel(){
   if(!cdp.cargado){alert('Primero abrí la pestaña y elegí la fecha.');return;}
-  const deps=cdpDepositosVisibles();
-  const asign={};
-  deps.forEach(d=>{asign[d.id]=cdpEntradas(d.id).map(m=>m.id);});
-  let items=cdpUnificar(deps,mpData.map(m=>({...m,nombre:cdpNombre(m)})),asign,cdp.rows);
-  items.sort((a,b)=>normTxt(a.m.nombre).localeCompare(normTxt(b.m.nombre),'es'));
-  if(!items.length){alert('No hay productos para exportar.');return;}
+  // v4.481: el Excel es SOLO de Planeta y sale en hojas separadas: "Stock unificado" (el resto de los depósitos),
+  // "Indiada" (depósitos de Indiada) y "EEUU" (depósitos que se llaman EEUU / EE.UU.).
+  const empPl=st.E.find(e=>/planeta/i.test(e.nombre||''));
+  const empId=empPl?empPl.id:cdpEmpresaSel();
+  const todosDeps=stockConteoDepositos.filter(d=>empId==='all'||d.empresa_id===empId);
+  const claveDep=d=>normTxt(d.nombre||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const esIndiada=d=>claveDep(d).includes('indiada');
+  const esEeuu=d=>/^(eeuu|usa)/.test(claveDep(d));
+  const grupos=[
+    {hoja:'Stock unificado',titulo:'STOCK POR PRODUCTO — DEPÓSITOS DE PLANETA (sin Indiada ni EE.UU.)',deps:todosDeps.filter(d=>!esIndiada(d)&&!esEeuu(d))},
+    {hoja:'Indiada',titulo:'STOCK POR PRODUCTO — INDIADA',deps:todosDeps.filter(esIndiada)},
+    {hoja:'EEUU',titulo:'STOCK POR PRODUCTO — EE.UU.',deps:todosDeps.filter(esEeuu)}
+  ];
+  const mpsN=mpData.map(m=>({...m,nombre:cdpNombre(m)}));
+  const armados=[];
+  grupos.forEach(g=>{
+    if(!g.deps.length)return;
+    const asign={};
+    g.deps.forEach(d=>{asign[d.id]=cdpEntradas(d.id).map(m=>m.id);});
+    const items=cdpUnificar(g.deps,mpsN,asign,cdp.rows);
+    items.sort((a,b)=>normTxt(a.m.nombre).localeCompare(normTxt(b.m.nombre),'es'));
+    if(items.length)armados.push({...g,items});
+  });
+  if(!armados.length){alert('No hay productos para exportar.');return;}
   if(!window.XLSX){
     try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
     catch(e){alert('No pude cargar el generador de Excel. Revisá la conexión e intentá de nuevo.');return;}
   }
   const X=window.XLSX;
-  const emp=cdpEmpresaSel();
-  const empNom=emp==='all'?'Todas las empresas':((st.E.find(e=>e.id===emp)||{}).nombre||'');
+  const empNom=empPl?empPl.nombre:'Planeta Empanada';
   const [y,mo,d2]=cdp.fecha.split('-');
-  const nCarg=deps.filter(d=>cdpContadores(d.id).n>0).length;
   const HR=4; // fila (1-based) del encabezado de la tabla
   const ncol0=4;
   const colL=i=>{let n=i,sx='';n++;while(n>0){const r=(n-1)%26;sx=String.fromCharCode(65+r)+sx;n=Math.floor((n-1)/26);}return sx;};
-  const aoa=[
-    ['STOCK POR PRODUCTO — TODOS LOS DEPÓSITOS'],
-    [`${empNom} · Fecha de carga: ${d2}/${mo}/${y} · Cargado en ${nCarg} de ${deps.length} depósito(s) · ${items.length} producto(s)`],
-    [],
-    ['Código','Producto','Unidad','Total',...deps.map(d=>d.nombre)]
-  ];
-  items.forEach((it,idx)=>{
-    const r=HR+1+idx;
-    const porDep=deps.map(d=>{const x=it.deps.find(q=>q.nombre===d.nombre);return x&&x.cantidad!=null?x.cantidad:'';});
-    aoa.push([String(it.m.codigo||''),it.m.nombre,it.m.unidad||'','',...porDep]);
-  });
-  const ws=X.utils.aoa_to_sheet(aoa);
-  // Total = suma de las columnas de depósito (solo si el producto tiene algún dato cargado)
-  if(deps.length){
+  const wb=X.utils.book_new();
+  armados.forEach(g=>{
+    const deps=g.deps,items=g.items;
+    const nCarg=deps.filter(d=>cdpContadores(d.id).n>0).length;
+    const aoa=[
+      [g.titulo],
+      [`${empNom} · Fecha de carga: ${d2}/${mo}/${y} · Cargado en ${nCarg} de ${deps.length} depósito(s) · ${items.length} producto(s)`],
+      [],
+      ['Código','Producto','Unidad','Total',...deps.map(d=>d.nombre)]
+    ];
+    items.forEach(it=>{
+      const porDep=deps.map(d=>{const x=it.deps.find(q=>q.nombre===d.nombre);return x&&x.cantidad!=null?x.cantidad:'';});
+      aoa.push([String(it.m.codigo||''),it.m.nombre,it.m.unidad||'','',...porDep]);
+    });
+    const ws=X.utils.aoa_to_sheet(aoa);
+    // Total = suma de las columnas de depósito (solo si el producto tiene algún dato cargado)
     items.forEach((it,idx)=>{
       const r=HR+1+idx;
       if(it.nCargados>0)ws['D'+r]={t:'n',f:`SUM(${colL(ncol0)}${r}:${colL(ncol0+deps.length-1)}${r})`,v:it.total,z:'#,##0.###'};
+      deps.forEach((d,j)=>{const c=ws[colL(ncol0+j)+r];if(c&&c.t==='n')c.z='#,##0.###';});
     });
-  }
-  items.forEach((it,idx)=>{ // formato numérico de las columnas de depósito
-    deps.forEach((d,j)=>{const c=ws[colL(ncol0+j)+(HR+1+idx)];if(c&&c.t==='n')c.z='#,##0.###';});
+    ws['!cols']=[{wch:12},{wch:42},{wch:9},{wch:12},...deps.map(()=>({wch:16}))];
+    ws['!freeze']={xSplit:2,ySplit:HR};
+    ws['!views']=[{state:'frozen',xSplit:2,ySplit:HR}];
+    ws['!autofilter']={ref:`A${HR}:${colL(ncol0+deps.length-1)}${HR+items.length}`};
+    X.utils.book_append_sheet(wb,ws,g.hoja);
   });
-  ws['!cols']=[{wch:12},{wch:42},{wch:9},{wch:12},...deps.map(()=>({wch:16}))];
-  ws['!freeze']={xSplit:2,ySplit:HR};
-  ws['!views']=[{state:'frozen',xSplit:2,ySplit:HR}];
-  ws['!autofilter']={ref:`A${HR}:${colL(ncol0+deps.length-1)}${HR+items.length}`};
-  const wb=X.utils.book_new();
-  X.utils.book_append_sheet(wb,ws,'Stock unificado');
   X.writeFile(wb,`stock_unificado_${cdp.fecha}.xlsx`);
 }
 
