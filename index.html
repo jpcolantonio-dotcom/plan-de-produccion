@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.479</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.480</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -2008,6 +2008,10 @@ const st={w:W0,P:{},R:{},Rec:{},Ed:{},Sem:[],E:[],A:[],Pr:[],ef:'all',aeid:null,
 // largo con la semana en blanco y si se guardaba así se pisaban datos reales por cero). savePlan()
 // usa esto para frenar y avisar antes de guardar una semana que nunca llegó a cargar bien.
 const cargaFallida={};
+// v4.480: versión (updated_at) con la que esta pantalla leyó el plan de cada semana. Antes de "Guardar plan" se compara
+// con la del servidor: si otra pantalla guardó después, se avisa en vez de pisar en silencio (así se perdió el plan de
+// Planeta y T&C 15 de la semana del 28/12). undefined = esta pantalla nunca leyó esa semana del servidor.
+const planVer={};
 
 document.getElementById('hdate').textContent=new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
@@ -2044,7 +2048,7 @@ async function init(){
       safeGet('empresas','order=nombre.asc'),
       safeGet('areas','order=nombre.asc'),
       safeGet('productos','order=orden.asc,nombre.asc'),
-      conTimeout(get('planes',`semana=eq.${W0}&select=filas`),INIT_TIMEOUT_MS).catch(e=>{if(e&&e.message==='TIMEOUT'){huboTimeout=true;planTimeout=true;}return[];})
+      conTimeout(get('planes',`semana=eq.${W0}&select=filas,updated_at`),INIT_TIMEOUT_MS).catch(e=>{if(e&&e.message==='TIMEOUT'){huboTimeout=true;planTimeout=true;}return[];})
     ]);
     if(myGen!==initGen)return; // una llamada más nueva (ej. "reintentar") ya está en curso o terminó -- no pisar sus datos con estos, más viejos
     const ss2=new Set([...pl.map(p=>p.semana),...re.map(r=>r.semana),W0]);
@@ -2053,6 +2057,7 @@ async function init(){
     mpData=mp||[];
     st.E=em||[];st.A=ar||[];st.Pr=pr||[];
     st.P[W0]=planActual.length?planActual[0].filas:[];
+    if(!planTimeout)planVer[W0]=planActual.length?(planActual[0].updated_at||null):null;
     completarProductosDesdeConfig(W0,st.P[W0]);
     // Si el plan de ESTA semana no llegó a confirmarse contra el servidor (timeout), lo marcamos --
     // savePlan() va a frenar con una advertencia en vez de guardar esto en blanco por encima de datos
@@ -2117,6 +2122,7 @@ async function crearNuevaSemana(){
         method:'PATCH',headers:{...H,'Prefer':'return=minimal'},
         body:JSON.stringify({filas:st.P[siguiente],updated_at:new Date().toISOString()})
       });
+      planVer[siguiente]=undefined; // se vuelve a leer la versión al guardar desde esta pantalla
     } else {
       await fetch(`${SB}/rest/v1/planes`,{
         method:'POST',headers:{...H,'Prefer':'return=minimal'},
@@ -2150,7 +2156,7 @@ function poblarPlanWsel(){
   });
 }
 
-async function lp(k){if(st.P[k]!==undefined)return;try{const d=await get('planes',`semana=eq.${k}&select=filas`);st.P[k]=d.length?d[0].filas:[];cargaFallida[k]=false;}catch{st.P[k]=[];cargaFallida[k]=true;}completarProductosDesdeConfig(k,st.P[k]);quitarFilasAreaNoConfigurada(k,st.P[k]);}
+async function lp(k){if(st.P[k]!==undefined)return;try{const d=await get('planes',`semana=eq.${k}&select=filas,updated_at`);st.P[k]=d.length?d[0].filas:[];planVer[k]=d.length?(d[0].updated_at||null):null;cargaFallida[k]=false;}catch{st.P[k]=[];cargaFallida[k]=true;}completarProductosDesdeConfig(k,st.P[k]);quitarFilasAreaNoConfigurada(k,st.P[k]);}
 async function lr(k){
   if(st.R[k]!==undefined)return;
   try{
@@ -5900,7 +5906,8 @@ async function savePlan(btnId){
   try{
     const rows=JSON.parse(JSON.stringify(gE()));
     // Primero intentar update, si no existe insertar
-    const existing=await get('planes',`semana=eq.${st.w}&select=id,filas`);
+    const existing=await get('planes',`semana=eq.${st.w}&select=id,filas,updated_at`);
+    const tsGuardado=new Date().toISOString();
     // Freno de seguridad (v4.258): si lo que estamos a punto de guardar está TODO en cero, pero lo
     // que ya hay guardado en el servidor para esta semana tiene cantidades reales cargadas, no pisar
     // sin preguntar. Esto es lo que pasó el 12/10: la carga inicial de la semana tuvo un timeout
@@ -5916,20 +5923,42 @@ async function savePlan(btnId){
         return;
       }
     }
+    // v4.480: dos frenos más antes de pisar el plan de la semana entera.
+    const cancelarGuardado=()=>{
+      ss('error','Guardado cancelado');
+      if(btn){btn.innerHTML='<i class="ti ti-device-floppy"></i> Guardar plan';btn.disabled=false;}
+    };
+    // 1) Otra pantalla guardó esta semana después de que esta la leyó.
+    const verServ=existing.length?(existing[0].updated_at||null):null;
+    const verLeida=planVer[st.w];
+    if(verLeida!==undefined&&verServ&&(verLeida===null||Date.parse(verServ)!==Date.parse(verLeida))){
+      const hora=new Date(verServ).toLocaleString('es-AR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+      if(!confirm(`⚠️ Otra pantalla guardó el plan de la semana ${wlb(st.w)} el ${hora}, después de que abriste esta.\n\nSi guardás ahora, TODO el plan de esa semana se reemplaza por lo que ves acá y se pierde lo que cargó la otra pantalla.\n\nRecomendado: tocá Cancelar, anotá lo que cambiaste, recargá la página y volvé a cargarlo.\n\n¿Guardar igual?`)){cancelarGuardado();return;}
+    }
+    // 2) Un área que en el servidor tiene cantidades quedaría toda en cero.
+    if(existing.length&&!nuevoVacio){
+      const kA=r=>String(r.empresa_id)+'||'+normTxt(r.area||'');
+      const conD=r=>(r.days||[]).some(v=>v>0);
+      const srv=new Map();(existing[0].filas||[]).forEach(r=>{if(conD(r)&&!srv.has(kA(r)))srv.set(kA(r),r);});
+      const nuevas=new Set(rows.filter(conD).map(kA));
+      const vacias=[...srv.entries()].filter(([k])=>!nuevas.has(k)).map(([,r])=>{const e=st.E.find(x=>String(x.id)===String(r.empresa_id));return '• '+(e?e.nombre+' — ':'')+r.area;});
+      if(vacias.length&&!confirm(`⚠️ En la semana ${wlb(st.w)} estas áreas tienen cantidades guardadas y van a quedar TODAS EN CERO:\n\n${vacias.join('\n')}\n\n¿Guardar igual?`)){cancelarGuardado();return;}
+    }
     if(existing.length){
       await fetch(`${SB}/rest/v1/planes?semana=eq.${st.w}`,{
         method:'PATCH',
         headers:{...H,'Prefer':'return=minimal'},
-        body:JSON.stringify({filas:rows,updated_at:new Date().toISOString()})
+        body:JSON.stringify({filas:rows,updated_at:tsGuardado})
       }).then(r=>{if(!r.ok)throw new Error('Error al actualizar')});
     } else {
       await fetch(`${SB}/rest/v1/planes`,{
         method:'POST',
         headers:{...H,'Prefer':'return=minimal'},
-        body:JSON.stringify({semana:st.w,filas:rows,updated_at:new Date().toISOString()})
+        body:JSON.stringify({semana:st.w,filas:rows,updated_at:tsGuardado})
       }).then(r=>{if(!r.ok)throw new Error('Error al insertar')});
     }
     st.P[st.w]=rows;
+    planVer[st.w]=tsGuardado;
     if(!st.Sem.includes(st.w)){st.Sem.push(st.w);st.Sem.sort();}
     // Actualizar todos los selectores de semana
     poblarPlanWsel();
@@ -21270,6 +21299,7 @@ async function importarAlPlan(){
       });
     }
     st.P[semKey]=filas;
+    delete planVer[semKey]; // v4.480: esta pantalla acaba de escribir la semana; no avisar como si fuera otra
     if(!st.Sem.includes(semKey)){st.Sem.push(semKey);st.Sem.sort();}
     ss('online','Plan actualizado');
     document.getElementById('ped-msgtxt').textContent=`${importados} productos importados al plan del ${wlb(semKey)}.`;
