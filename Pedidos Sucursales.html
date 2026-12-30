@@ -54,6 +54,28 @@ input[type=text].cell-in.pedido{background:var(--green-bg);border-color:var(--gr
 input[type=text].cell-in.pct{background:var(--amber-bg);border-color:var(--amber)}
 .lbl-cols{display:grid;grid-template-columns:1fr 1fr 1fr 12px 1fr 1fr 1fr;gap:4px;font-size:10px;color:var(--text2);text-align:center;padding:2px 0 0}
 .btn-sm{padding:8px 12px;font-size:13px}
+.tabs{display:flex;gap:4px;padding:8px 16px 0;background:var(--bg);border-bottom:.5px solid var(--border);position:sticky;top:57px;z-index:4}
+.tab{flex:1;padding:10px 8px;font-size:14px;font-weight:600;border:none;background:transparent;color:var(--text2);cursor:pointer;border-bottom:2.5px solid transparent;font-family:inherit}
+.tab.active{color:var(--text);border-bottom-color:var(--text)}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:.8rem}
+.mnav .mes{font-size:16px;font-weight:700;text-transform:capitalize}
+.mnav button{border:.5px solid var(--border2);background:var(--bg);color:var(--text);border-radius:var(--radius);width:38px;height:38px;font-size:18px;cursor:pointer}
+.drow{display:grid;grid-template-columns:62px 1fr 92px;gap:8px;align-items:center;padding:5px 0;border-bottom:.5px solid var(--border)}
+.drow:last-child{border-bottom:none}
+.drow.fde{background:var(--bg2)}
+.drow .f{font-size:13px;font-weight:600;color:var(--text2)}
+.drow .d{font-size:13px;text-transform:capitalize}
+.drow input{width:100%;padding:7px 4px;font-size:16px;text-align:center;border:.5px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit}
+.wd{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:.5rem 0}
+.wd .c{text-align:center}
+.wd .lb{font-size:10px;color:var(--text2);display:block;margin-bottom:3px}
+.wd input{width:100%;padding:7px 2px;font-size:15px;text-align:center;border:.5px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit}
+.seg{display:flex;border:.5px solid var(--border2);border-radius:var(--radius);overflow:hidden}
+.seg button{flex:1;padding:10px 6px;font-size:13px;font-weight:600;border:none;background:var(--bg);color:var(--text2);cursor:pointer;font-family:inherit}
+.seg button.on{background:var(--text);color:var(--bg)}
+.pgrid .v.tope{color:var(--amber);background:var(--amber-bg)}
+.per{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.per input{width:100%;padding:11px 8px;font-size:16px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:inherit}
 .cfg-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:.8rem}
 .topbar{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:var(--bg);border-bottom:.5px solid var(--border);position:sticky;top:0;z-index:5}
 .topbar .suc{font-size:15px;font-weight:700}
@@ -105,11 +127,25 @@ input[type=text].cell-in.pct{background:var(--amber-bg);border-color:var(--amber
     <button class="btn-ghost" onclick="logout()"><i class="ti ti-logout"></i> Salir</button>
   </div>
 
-  <div class="wrap">
+  <div class="tabs">
+    <button class="tab active" id="tab-b-pedido" onclick="verTab('pedido')"><i class="ti ti-clipboard-list"></i> Pedido</button>
+    <button class="tab" id="tab-b-proy" onclick="verTab('proy')"><i class="ti ti-calendar-stats"></i> Proyecci&oacute;n</button>
+  </div>
+
+  <div class="wrap" id="wrap-pedido">
     <div class="card" style="border-color:var(--blue)">
       <label for="fecha-entrega" style="color:var(--text);font-weight:600"><i class="ti ti-calendar-event"></i> ¿Para qué fecha querés recibir este pedido?</label>
       <input type="date" id="fecha-entrega" onchange="onFechaEntrega()" style="width:100%;padding:11px 12px;font-size:16px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:inherit"/>
       <div id="fecha-pedido-txt" style="margin-top:8px;font-size:15px;font-weight:700;color:var(--blue)">&nbsp;</div>
+    </div>
+
+    <div class="card">
+      <label style="color:var(--text);font-weight:600"><i class="ti ti-calendar-repeat"></i> &iquest;Qu&eacute; per&iacute;odo tiene que cubrir este pedido?</label>
+      <div class="per">
+        <div><label>Desde</label><input type="date" id="per-desde" onchange="onPeriodo()"/></div>
+        <div><label>Hasta</label><input type="date" id="per-hasta" onchange="onPeriodo()"/></div>
+      </div>
+      <div id="per-txt" style="margin-top:8px;font-size:14px;font-weight:600">&nbsp;</div>
     </div>
 
     <div id="msg-envio" style="display:none"></div>
@@ -133,9 +169,37 @@ input[type=text].cell-in.pct{background:var(--amber-bg);border-color:var(--amber
     </div>
   </div>
 
+  <div class="wrap" id="wrap-proy" style="display:none">
+    <div class="card">
+      <h2>Proyecci&oacute;n de venta por d&iacute;a</h2>
+      <div class="sub" style="margin-bottom:.8rem">Carg&aacute; cu&aacute;ntas <b>docenas</b> calcul&aacute;s vender cada d&iacute;a. Despu&eacute;s, en la pesta&ntilde;a Pedido, el sistema suma los d&iacute;as del per&iacute;odo y reparte esa proyecci&oacute;n entre los productos seg&uacute;n tu % de venta.</div>
+      <div class="mnav">
+        <button onclick="mesProy(-1)" aria-label="Mes anterior">&#8249;</button>
+        <div class="mes" id="proy-mes"></div>
+        <button onclick="mesProy(1)" aria-label="Mes siguiente">&#8250;</button>
+      </div>
+      <div id="proy-total" class="sub" style="margin-bottom:.6rem"></div>
+      <div id="proy-dias"><div class="empty"><span class="spinner"></span></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Carga r&aacute;pida</h2>
+      <div class="sub">Pon&eacute; cu&aacute;nto vend&eacute;s un d&iacute;a t&iacute;pico de cada d&iacute;a de la semana y aplicalo a todo el mes. Despu&eacute;s pod&eacute;s corregir los d&iacute;as sueltos (feriados, fiestas) uno por uno.</div>
+      <div class="wd" id="proy-wd"></div>
+      <div class="cfg-bar">
+        <button class="btn btn-sm" onclick="aplicarSemana(false)"><i class="ti ti-arrow-bar-to-down"></i> Aplicar a los d&iacute;as vac&iacute;os</button>
+        <button class="btn btn-sm" onclick="aplicarSemana(true)"><i class="ti ti-refresh"></i> Aplicar a todo el mes</button>
+        <button class="btn btn-sm" onclick="borrarMes()"><i class="ti ti-eraser"></i> Borrar el mes</button>
+      </div>
+    </div>
+
+    <div id="msg-proy" style="display:none"></div>
+  </div>
+
   <div class="footer-bar">
     <div class="footer-inner">
       <button class="btn btn-primary btn-block" id="btn-enviar" onclick="enviarPedido()"><i class="ti ti-send"></i> Enviar pedido</button>
+      <button class="btn btn-primary btn-block" id="btn-guardar-proy" onclick="guardarProyeccion()" style="display:none"><i class="ti ti-device-floppy"></i> Guardar proyecci&oacute;n</button>
     </div>
   </div>
 </div>
@@ -243,14 +307,15 @@ function armarItemsPedido(productos,qty,stock,cfgx){
   productos.forEach(p=>{
     const cant=num(qty[p.id]);
     if(cant!=null&&cant>0){
-      const cap=capMaxProducto(cfgx.cap[p.area_id||'general']!=null?cfgx.cap[p.area_id||'general']:null,cfgx.mix[p.id]!=null?cfgx.mix[p.id]:null);
+      const r=sugerenciaDe(p);
       const stk=num(stock[p.id]);
       const it={producto_id:p.id,producto:p.nombre,cantidad:cant};
       if(p._sigla)it.sigla=p._sigla;
       if(p._codigo)it.codigo=p._codigo;
       if(p._ujc)it.unidades_por_caja=p._ujc;
       if(stk!=null)it.stock=stk;
-      if(cap!=null){it.cap_max=Math.round(cap*100)/100;it.sugerido=Math.round(sugeridoDe(cap,stk)*100)/100;}
+      if(r.doc!=null)it.docenas=Math.round(r.doc*100)/100;
+      if(r.obj!=null){it.cap_max=Math.round(r.obj*100)/100;it.sugerido=Math.round(r.sug*100)/100;}
       items.push(it);
     }
   });
@@ -291,25 +356,50 @@ function onFechaEntrega(){
   if(!fe.value){el.textContent='Elegí una fecha';el.style.color='var(--red)';return;}
   if(fe.value<fechaPedido()){el.textContent='La fecha tiene que ser desde mañana en adelante';el.style.color='var(--red)';return;}
   el.textContent=fechaPedidoLabel(fe.value);el.style.color='var(--blue)';
+  // El período arranca, por defecto, el día que se recibe el pedido (hasta que el local lo cambie a mano)
+  const pd=document.getElementById('per-desde');
+  if(pd&&!perDesdeTocado){pd.value=fe.value;textoPeriodo();if(cfg.metodo==='proyeccion'&&productosHabilitados.length)refrescarPedido();}
 }
 
 // ── Estado en memoria de la pantalla de pedido ──────────────────────────────────────────
 let productosHabilitados=[],gruposArea=[],prodMap={};
-let cfg={cap:{},mix:{},origen:''};      // cap[areaKey]=capacidad total del área · mix[productoId]=% de venta
+let cfg={cap:{},mix:{},origen:'',metodo:'capacidad',udoc:12}; // cap[areaKey]=capacidad total del área · mix[productoId]=% de venta
+                                       // metodo: 'capacidad' (capacidad del área × %) o 'proyeccion' (docenas proyectadas del período × %)
+let proy={dias:{},cargada:false};      // proy.dias['2026-12-24']=docenas proyectadas ese día
+let proyMes=null;                      // mes que se está viendo en la pestaña Proyección (Date del día 1)
+let proySemana={};                     // carga rápida: proySemana[0..6]=docenas de un día típico (0=domingo)
+let perDesdeTocado=false;
 let est={stock:{},qty:{},manual:{}};    // lo que se va tipeando
 let editando=false,cfgBackup=null;
 
+// Dos formas de calcular el pedido sugerido, el local elige cuál usa:
+//  · 'capacidad'  → objetivo = capacidad total del área × % de venta del producto          (como venía)
+//  · 'proyeccion' → docenas del producto = proyección del período × % de venta;
+//                   objetivo = esas docenas pasadas a cajas (docenas × unidades por docena ÷ unidades por caja),
+//                   y si el área tiene capacidad cargada, esa capacidad hace de tope.
+// En las dos: sugerido = objetivo − stock (nunca negativo).
 function sugerenciaDe(p){
   const k=p.area_id||'general';
-  const cap=capMaxProducto(cfg.cap[k]!=null?cfg.cap[k]:null,cfg.mix[p.id]!=null?cfg.mix[p.id]:null);
+  const pct=cfg.mix[p.id]!=null?cfg.mix[p.id]:null;
+  const cap=capMaxProducto(cfg.cap[k]!=null?cfg.cap[k]:null,pct);
   const stk=num(est.stock[p.id]);
-  return{cap,stk,sug:sugeridoDe(cap,stk)};
+  if(cfg.metodo!=='proyeccion')return{cap,stk,doc:null,obj:cap,sug:sugeridoDe(cap,stk),tope:false};
+  const pr=proyeccionPeriodo();
+  if(pr.total==null||pct==null)return{cap,stk,doc:null,obj:null,sug:null,tope:false};
+  const doc=pr.total*pct/100;
+  const ujc=p._ujc||48;
+  const udoc=cfg.udoc!=null&&cfg.udoc>0?cfg.udoc:12;
+  let obj=doc*udoc/ujc;
+  let tope=false;
+  if(cap!=null&&obj>cap){obj=cap;tope=true;}
+  return{cap,stk,doc,obj,sug:sugeridoDe(obj,stk),tope};
 }
 function setTxt(id,txt,cls){const el=document.getElementById(id);if(!el)return;el.textContent=txt;if(cls!==undefined)el.className=cls;}
 function recalcFila(id){
   const p=prodMap[id];if(!p)return;
-  const{cap,stk,sug}=sugerenciaDe(p);
-  setTxt('cap-'+id,cap==null?'—':fmt1(cap),'v'+(cap==null?' vacio':''));
+  const{stk,doc,obj,sug,tope}=sugerenciaDe(p);
+  setTxt('doc-'+id,doc==null?'—':fmt1(doc),'v'+(doc==null?' vacio':''));
+  setTxt('cap-'+id,obj==null?'—':fmt1(obj),'v'+(obj==null?' vacio':(tope?' tope':'')));
   setTxt('sug-'+id,sug==null?'—':fmt1(sug),'v sug'+(sug==null?' vacio':(stk==null?' gris':'')));
   if(!est.manual[id]){
     est.qty[id]=(stk!=null)?pedidoDesdeSugerido(sug):'';
@@ -338,20 +428,34 @@ function renderLista(){
   const hayMix=Object.values(cfg.mix).some(v=>v!=null);
   let aviso='';
   if(editando)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div><b>1)</b> En cada área, cargá la <b>capacidad máxima total</b> (en cajas). <b>2)</b> Ajustá el <b>% de venta</b> de cada producto. La <b>capacidad máx.</b> de cada producto y el <b>pedido sugerido</b> se calculan solos.</div></div>`;
+  else if(cfg.metodo==='proyeccion'){
+    const pr=proyeccionPeriodo();
+    if(pr.total==null)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div>Eleg&iacute; arriba el <b>per&iacute;odo</b> que tiene que cubrir el pedido y el sugerido se calcula con la proyecci&oacute;n de esos d&iacute;as.</div></div>`;
+    else if(pr.faltan)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div>Hay <b>${pr.faltan}</b> d&iacute;a${pr.faltan>1?'s':''} del per&iacute;odo sin proyecci&oacute;n cargada: el sugerido te va a quedar corto. Cargalos en la pesta&ntilde;a <b>Proyecci&oacute;n</b>.</div></div>`;
+  }
   else if(!hayCap)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div>Para que te sugiera el pedido, tocá <b>Configurar mi mix y capacidad</b> y cargá la capacidad total de cada área y el % de venta de cada producto. Mientras tanto podés escribir el pedido a mano.</div></div>`;
   else if(cfg.origen==='mixfabrica'&&hayMix)aviso+=`<div class="alert alert-info"><i class="ti ti-info-circle"></i> <div>El % de venta arranca con el mix de fábrica. Ajustalo al de tu local en <b>Configurar mi mix y capacidad</b> y guardá.</div></div>`;
   document.getElementById('aviso-cfg').innerHTML=aviso;
-  document.getElementById('cfg-bar').innerHTML=editando
+  document.getElementById('cfg-bar').innerHTML=
+    `<div class="seg" style="width:100%;margin-bottom:.6rem">
+       <button class="${cfg.metodo!=='proyeccion'?'on':''}" onclick="setMetodo('capacidad')">Por capacidad</button>
+       <button class="${cfg.metodo==='proyeccion'?'on':''}" onclick="setMetodo('proyeccion')">Por proyecci&oacute;n</button>
+     </div>`+
+    (cfg.metodo==='proyeccion'
+      ?`<div class="sub" style="width:100%;margin-bottom:.6rem">1 docena = <input type="text" inputmode="decimal" class="cell-in pct" style="width:58px;display:inline-block;padding:5px 2px" value="${esc(String(cfg.udoc!=null?cfg.udoc:12).replace('.',','))}" oninput="onUdoc(this.value)"/> unidades &middot; las cajas se calculan con las unidades por caja de cada producto</div>`
+      :'')+
+    (editando
     ?`<button class="btn btn-primary btn-sm" onclick="guardarCfg()"><i class="ti ti-device-floppy"></i> Guardar configuración</button><button class="btn btn-sm" onclick="cancelarCfg()">Cancelar</button>`
-    :`<button class="btn btn-sm" onclick="editarCfg()"><i class="ti ti-adjustments"></i> Configurar mi mix y capacidad</button><button class="btn btn-sm" onclick="usarSugeridos()"><i class="ti ti-wand"></i> Usar sugeridos</button>`;
+    :`<button class="btn btn-sm" onclick="editarCfg()"><i class="ti ti-adjustments"></i> Configurar mi mix y capacidad</button><button class="btn btn-sm" onclick="usarSugeridos()"><i class="ti ti-wand"></i> Usar sugeridos</button>`);
+  const porProy=cfg.metodo==='proyeccion';
   el.innerHTML=gruposArea.map(g=>{
     const capA=cfg.cap[g.key];
     const cabeza=editando
       ?`<span>${esc(g.area)}</span><span class="area-cap">Capacidad máxima total del área <input type="text" inputmode="decimal" class="cell-in pct" value="${capA!=null?esc(String(capA).replace('.',',')):''}" placeholder="Ej: 120" oninput="onCapArea('${g.key}',this.value)"/> <span class="area-sum" id="asum-${g.key}"></span></span>`
-      :`<span>${esc(g.area)}</span><span class="area-cap">Capacidad total: <b>${capA!=null?fmtN(capA):'—'}</b></span>`;
+      :`<span>${esc(g.area)}</span><span class="area-cap">Capacidad total: <b>${capA!=null?fmtN(capA):'—'}</b>${porProy&&capA!=null?' (tope)':''}</span>`;
     return `<div class="area-title">${cabeza}</div>`+
     g.productos.map(p=>{
-      const{cap,stk,sug}=sugerenciaDe(p);
+      const{stk,doc,obj,sug,tope}=sugerenciaDe(p);
       const pct=cfg.mix[p.id];
       const celdaPct=editando
         ?`<input type="text" inputmode="decimal" class="cell-in pct" value="${pct!=null?esc(String(pct).replace('.',',')):''}" placeholder="0" oninput="onPct('${p.id}',this.value)"/>`
@@ -361,8 +465,11 @@ function renderLista(){
         <div class="pdesc">${p._codigo&&p._codigo!==p._sigla?'<b>Cód. Flexxus '+esc(p._codigo)+'</b> · ':''}${p._desc?esc(p._desc)+' · ':''}Caja de ${p._ujc} unidades</div>
         <div class="pgrid">
           <div class="c"><span class="lb">% venta</span>${celdaPct}</div>
-          <div class="c"><span class="lb">Cap. máx.</span><div class="v${cap==null?' vacio':''}" id="cap-${p.id}">${cap==null?'—':fmt1(cap)}</div></div>
-          <div class="c"></div>
+          ${porProy
+            ?`<div class="c"><span class="lb">Docenas</span><div class="v${doc==null?' vacio':''}" id="doc-${p.id}">${doc==null?'—':fmt1(doc)}</div></div>
+              <div class="c"><span class="lb">Cajas nec.</span><div class="v${obj==null?' vacio':(tope?' tope':'')}" id="cap-${p.id}">${obj==null?'—':fmt1(obj)}</div></div>`
+            :`<div class="c"><span class="lb">Cap. máx.</span><div class="v${obj==null?' vacio':''}" id="cap-${p.id}">${obj==null?'—':fmt1(obj)}</div></div>
+              <div class="c"></div>`}
           <div class="gap"></div>
           <div class="c"><span class="lb">Stock</span><input type="text" inputmode="decimal" class="cell-in" id="stk-${p.id}" value="${esc(est.stock[p.id]||'')}" placeholder="0" oninput="onStock('${p.id}',this.value)" ${editando?'disabled':''}/></div>
           <div class="c"><span class="lb">Sugerido</span><div class="v sug${sug==null?' vacio':(stk==null?' gris':'')}" id="sug-${p.id}">${sug==null?'—':fmt1(sug)}</div></div>
@@ -374,18 +481,152 @@ function renderLista(){
   if(editando)gruposArea.forEach(g=>recalcArea(g.key));
 }
 
+// ── Pestañas de la pantalla (Pedido / Proyección) ───────────────────────────────────────
+function verTab(t){
+  const esProy=(t==='proy');
+  document.getElementById('wrap-pedido').style.display=esProy?'none':'block';
+  document.getElementById('wrap-proy').style.display=esProy?'block':'none';
+  document.getElementById('tab-b-pedido').classList.toggle('active',!esProy);
+  document.getElementById('tab-b-proy').classList.toggle('active',esProy);
+  document.getElementById('btn-enviar').style.display=esProy?'none':'';
+  document.getElementById('btn-guardar-proy').style.display=esProy?'':'none';
+  window.scrollTo(0,0);
+  if(esProy){renderProy();}else{textoPeriodo();refrescarPedido();}
+}
+
+// ── Proyección de venta por día (en docenas), igual que la hoja de meses del Excel ───────
+const PROY_SQL='create table if not exists sucursal_proyeccion (sucursal_id text primary key, dias jsonb default \'{}\'::jsonb, updated_at timestamptz default now()); alter table sucursal_proyeccion disable row level security;';
+const DIAS_SEM=['Dom','Lun','Mar','Mi\u00e9','Jue','Vie','S\u00e1b'];
+function pad2(n){return String(n).padStart(2,'0');}
+function claveFecha(d){return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;}
+function diasDelMes(base){const y=base.getFullYear(),m=base.getMonth(),out=[],d=new Date(y,m,1);while(d.getMonth()===m){out.push(new Date(d));d.setDate(d.getDate()+1);}return out;}
+function proyLocalKey(){return 'pedsuc_proy_'+sesion.id;}
+function leerProyLocal(){try{const r=localStorage.getItem(proyLocalKey());return r?JSON.parse(r):null;}catch{return null;}}
+function guardarProyLocal(){try{localStorage.setItem(proyLocalKey(),JSON.stringify(proy.dias));}catch{}}
+
+async function cargarProyeccion(){
+  proy={dias:{},cargada:false};
+  try{const f=await get('sucursal_proyeccion',`sucursal_id=eq.${sesion.id}`);if(f[0]){proy.dias=f[0].dias||{};proy.cargada=true;}}catch{}
+  if(!proy.cargada){const l=leerProyLocal();if(l)proy.dias=l;}
+  if(!proyMes){const h=new Date();proyMes=new Date(h.getFullYear(),h.getMonth(),1);}
+}
+function mesProy(delta){proyMes=new Date(proyMes.getFullYear(),proyMes.getMonth()+delta,1);renderProy();}
+function totalMes(base){
+  return diasDelMes(base).reduce((t,d)=>{const v=num(proy.dias[claveFecha(d)]);return t+(v||0);},0);
+}
+function renderProy(){
+  const cab=document.getElementById('proy-mes');
+  cab.textContent=proyMes.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  const dias=diasDelMes(proyMes);
+  const cargados=dias.filter(d=>num(proy.dias[claveFecha(d)])!=null).length;
+  document.getElementById('proy-total').innerHTML=`Total del mes: <b>${fmtN(totalMes(proyMes))}</b> docenas &middot; ${cargados} de ${dias.length} d&iacute;as cargados`;
+  document.getElementById('proy-dias').innerHTML=dias.map(d=>{
+    const k=claveFecha(d),v=proy.dias[k],fde=(d.getDay()===0||d.getDay()===6);
+    return `<div class="drow${fde?' fde':''}">
+      <div class="f">${pad2(d.getDate())}-${pad2(d.getMonth()+1)}-${String(d.getFullYear()).slice(2)}</div>
+      <div class="d">${d.toLocaleDateString('es-AR',{weekday:'long'})}</div>
+      <input type="text" inputmode="decimal" value="${v!=null?esc(String(v).replace('.',',')):''}" placeholder="0" oninput="onProyDia('${k}',this.value)"/>
+    </div>`;
+  }).join('');
+  document.getElementById('proy-wd').innerHTML=DIAS_SEM.map((n,i)=>
+    `<div class="c"><span class="lb">${n}</span><input type="text" inputmode="decimal" value="${proySemana[i]!=null?esc(String(proySemana[i]).replace('.',',')):''}" placeholder="0" oninput="onProySemana(${i},this.value)"/></div>`
+  ).join('');
+}
+function onProyDia(k,v){
+  const n=num(v);
+  if(n==null)delete proy.dias[k];else proy.dias[k]=n;
+  guardarProyLocal();
+  const dias=diasDelMes(proyMes),cargados=dias.filter(d=>num(proy.dias[claveFecha(d)])!=null).length;
+  document.getElementById('proy-total').innerHTML=`Total del mes: <b>${fmtN(totalMes(proyMes))}</b> docenas &middot; ${cargados} de ${dias.length} d&iacute;as cargados`;
+}
+function onProySemana(i,v){proySemana[i]=num(v);}
+function aplicarSemana(sobrescribir){
+  const hay=Object.values(proySemana).some(v=>v!=null);
+  if(!hay){avisoProy('Carg&aacute; primero cu&aacute;nto vend&eacute;s en cada d&iacute;a de la semana.','err');return;}
+  if(sobrescribir&&!confirm('Esto reemplaza lo que ya tengas cargado en todo el mes. \u00bfSeguimos?'))return;
+  diasDelMes(proyMes).forEach(d=>{
+    const k=claveFecha(d),val=proySemana[d.getDay()];
+    if(val==null)return;
+    if(!sobrescribir&&num(proy.dias[k])!=null)return;
+    proy.dias[k]=val;
+  });
+  guardarProyLocal();renderProy();
+}
+function borrarMes(){
+  if(!confirm('\u00bfBorrar la proyecci\u00f3n de todo el mes que est\u00e1s viendo?'))return;
+  diasDelMes(proyMes).forEach(d=>{delete proy.dias[claveFecha(d)];});
+  guardarProyLocal();renderProy();
+}
+function avisoProy(html,tipo){
+  const m=document.getElementById('msg-proy');
+  m.innerHTML=`<div class="alert alert-${tipo==='err'?'err':'ok'}"><i class="ti ti-${tipo==='err'?'alert-circle':'check'}"></i> ${html}</div>`;
+  m.style.display='block';setTimeout(()=>{m.style.display='none';},6000);
+}
+async function guardarProyeccion(){
+  const btn=document.getElementById('btn-guardar-proy');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Guardando...';
+  guardarProyLocal();
+  try{
+    const r=await fetch(`${SB}/rest/v1/sucursal_proyeccion`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({sucursal_id:String(sesion.id),dias:proy.dias,updated_at:new Date().toISOString()})});
+    if(!r.ok)throw new Error((await r.text()).slice(0,160));
+    proy.cargada=true;
+    avisoProy('Proyecci&oacute;n guardada.','ok');
+  }catch(e){
+    avisoProy('Se guard&oacute; solo en este dispositivo: no pude grabarla en el sistema. Avis&aacute; a f&aacute;brica. ('+esc(e.message)+')','err');
+  }
+  btn.disabled=false;btn.innerHTML='<i class="ti ti-device-floppy"></i> Guardar proyecci\u00f3n';
+}
+
+// ── Período que tiene que cubrir el pedido (es aparte de la fecha de entrega) ────────────
+function proyeccionPeriodo(){
+  const a=document.getElementById('per-desde'),b=document.getElementById('per-hasta');
+  if(!a||!b||!a.value||!b.value||b.value<a.value)return{total:null,dias:0,faltan:0};
+  let total=0,dias=0,faltan=0,guard=0;
+  const d=new Date(a.value+'T00:00:00'),fin=new Date(b.value+'T00:00:00');
+  while(d<=fin&&guard++<400){
+    const v=num(proy.dias[claveFecha(d)]);
+    if(v!=null)total+=v;else faltan++;
+    dias++;d.setDate(d.getDate()+1);
+  }
+  return{total,dias,faltan};
+}
+function textoPeriodo(){
+  const el=document.getElementById('per-txt');if(!el)return;
+  const a=document.getElementById('per-desde').value,b=document.getElementById('per-hasta').value;
+  if(!a||!b){el.innerHTML='Eleg&iacute; desde y hasta cu&aacute;ndo tiene que alcanzar el pedido.';el.style.color='var(--text2)';return;}
+  if(b<a){el.textContent='El "hasta" no puede ser anterior al "desde".';el.style.color='var(--red)';return;}
+  const pr=proyeccionPeriodo();
+  el.innerHTML=`Proyecci&oacute;n del per&iacute;odo: <b>${fmtN(pr.total)}</b> docenas &middot; ${pr.dias} d&iacute;a${pr.dias>1?'s':''}`+
+    (pr.faltan?` &middot; <span style="color:var(--amber)">${pr.faltan} sin cargar</span>`:'');
+  el.style.color='var(--blue)';
+}
+// Redibuja la lista y vuelve a calcular el pedido de las filas que el local no tocó a mano
+function refrescarPedido(){renderLista();if(!editando)productosHabilitados.forEach(p=>recalcFila(p.id));}
+function onPeriodo(){perDesdeTocado=true;textoPeriodo();refrescarPedido();}
+function setMetodo(m){
+  if(cfg.metodo===m)return;
+  cfg.metodo=m;guardarCfgLocal();refrescarPedido();persistirCfg();
+}
+function onUdoc(v){cfg.udoc=num(v);guardarCfgLocal();productosHabilitados.forEach(p=>recalcFila(p.id));}
+
 // ── Configuración propia de cada sucursal (mix y capacidad): tabla sucursal_pedido_cfg, con copia local ──
 const CFG_SQL='create table if not exists sucursal_pedido_cfg (sucursal_id text primary key, capacidades jsonb, mix jsonb, updated_at timestamptz default now()); alter table sucursal_pedido_cfg disable row level security;';
 function cfgLocalKey(){return 'pedsuc_cfg_'+sesion.id;}
 function leerCfgLocal(){try{const r=localStorage.getItem(cfgLocalKey());return r?JSON.parse(r):null;}catch{return null;}}
-function guardarCfgLocal(){try{localStorage.setItem(cfgLocalKey(),JSON.stringify({cap:cfg.cap,mix:cfg.mix}));}catch{}}
+function guardarCfgLocal(){try{localStorage.setItem(cfgLocalKey(),JSON.stringify({cap:cfg.cap,mix:cfg.mix,metodo:cfg.metodo,udoc:cfg.udoc}));}catch{}}
 async function cargarCfg(productos){
-  cfg={cap:{},mix:{},origen:''};
+  cfg={cap:{},mix:{},origen:'',metodo:'capacidad',udoc:12};
   let fila=null;
   try{const f=await get('sucursal_pedido_cfg',`sucursal_id=eq.${sesion.id}`);fila=f[0]||null;}catch{fila=null;}
-  if(fila){cfg.cap=fila.capacidades||{};cfg.mix=fila.mix||{};cfg.origen='guardada';return;}
+  if(fila){cfg.cap=fila.capacidades||{};cfg.mix=fila.mix||{};
+    if(fila.metodo)cfg.metodo=fila.metodo;
+    if(fila.unid_docena!=null)cfg.udoc=Number(fila.unid_docena);
+    cfg.origen='guardada';return;}
   const loc=leerCfgLocal();
-  if(loc){cfg.cap=loc.cap||{};cfg.mix=loc.mix||{};cfg.origen='local';return;}
+  if(loc){cfg.cap=loc.cap||{};cfg.mix=loc.mix||{};
+    if(loc.metodo)cfg.metodo=loc.metodo;
+    if(loc.udoc!=null)cfg.udoc=loc.udoc;
+    cfg.origen='local';return;}
   // sin configuración propia todavía: el % arranca con el mix de fábrica (mix_ventas), la capacidad queda vacía
   try{
     const mv=await get('mix_ventas',`empresa_id=eq.${sesion.empresa_id}`);
@@ -396,13 +637,18 @@ async function cargarCfg(productos){
 }
 function editarCfg(){editando=true;cfgBackup=JSON.stringify({cap:cfg.cap,mix:cfg.mix});renderLista();}
 function cancelarCfg(){const b=JSON.parse(cfgBackup);cfg.cap=b.cap;cfg.mix=b.mix;editando=false;renderLista();}
+// Guarda la configuración en el sistema sin molestar al usuario (se usa al cambiar el método de cálculo).
+function cuerpoCfg(){return{sucursal_id:String(sesion.id),capacidades:cfg.cap,mix:cfg.mix,metodo:cfg.metodo,unid_docena:cfg.udoc!=null?cfg.udoc:12,updated_at:new Date().toISOString()};}
+function persistirCfg(){
+  fetch(`${SB}/rest/v1/sucursal_pedido_cfg`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(cuerpoCfg())}).catch(()=>{});
+}
 async function guardarCfg(){
   const limpio=o=>{const r={};Object.keys(o).forEach(k=>{if(o[k]!=null)r[k]=o[k];});return r;};
   cfg.cap=limpio(cfg.cap);cfg.mix=limpio(cfg.mix);
   guardarCfgLocal();
   let msg='';
   try{
-    const r=await fetch(`${SB}/rest/v1/sucursal_pedido_cfg`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({sucursal_id:String(sesion.id),capacidades:cfg.cap,mix:cfg.mix,updated_at:new Date().toISOString()})});
+    const r=await fetch(`${SB}/rest/v1/sucursal_pedido_cfg`,{method:'POST',headers:{...H,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(cuerpoCfg())});
     if(!r.ok)throw new Error((await r.text()).slice(0,160));
     cfg.origen='guardada';
     msg='<div class="alert alert-ok"><i class="ti ti-check"></i> Configuración guardada.</div>';
@@ -420,8 +666,14 @@ async function mostrarPantallaPedido(){
   document.getElementById('tb-suc').textContent=sesion.nombre;
   document.getElementById('tb-emp').textContent=sesion.empresa_nombre||'';
   const fe=document.getElementById('fecha-entrega');
-  fe.min=fechaPedido();fe.value=fechaPedido();onFechaEntrega();
+  fe.min=fechaPedido();fe.value=fechaPedido();
+  perDesdeTocado=false;
+  document.getElementById('per-desde').value=fechaPedido();
+  document.getElementById('per-hasta').value='';
+  onFechaEntrega();
   document.getElementById('aviso-unidad').textContent='Todas las cantidades son en cajas. Cargá tu stock y el pedido sugerido se calcula solo; podés cambiar el pedido a mano.';
+  await cargarProyeccion();
+  textoPeriodo();
   await Promise.all([cargarProductosHabilitados(),cargarHistorial()]);
 }
 
@@ -457,20 +709,22 @@ async function cargarProductosHabilitados(){
 const PED_PATRON='ZZZ-AVISO-PEDIDOS-SUCURSALES-ZZZ';
 const CORREO_FUNCION='smooth-responder';
 function asciiSolo(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\x7E]/g,'').replace(/\s+/g,' ').trim();}
-function correoPedidoHtml(items,fechaTxt,obs){
+function fechaCorta(f){const[y,m,d]=String(f||'').split('-');return(y&&m&&d)?`${d}/${m}`:f;}
+function correoPedidoHtml(items,fechaTxt,obs,per){
   const filas=items.map(it=>`<tr><td style="padding:4px 10px;border-bottom:1px solid #eee">${it.sigla?`<b>${esc(it.sigla)}</b> - `:''}${esc(it.producto)}${it.codigo&&it.codigo!==it.sigla?` <span style="color:#777">(cód. ${esc(it.codigo)})</span>`:''}</td><td style="padding:4px 10px;border-bottom:1px solid #eee;text-align:right"><b>${esc(fmtN(it.cantidad))}</b></td><td style="padding:4px 10px;border-bottom:1px solid #eee;text-align:right;color:#777">${it.stock!=null?esc(fmtN(it.stock)):'-'}</td></tr>`).join('');
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">
     <p>La sucursal <b>${esc(sesion.nombre)}</b> subió un pedido a SOPE para el <b>${esc(fechaTxt)}</b>.</p>
+    ${per&&per.desde&&per.hasta?`<p>Tiene que alcanzar del <b>${esc(fechaCorta(per.desde))}</b> al <b>${esc(fechaCorta(per.hasta))}</b>${per.total!=null?` (proyección del local: <b>${esc(fmtN(per.total))}</b> docenas)`:''}.</p>`:''}
     <table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3"><th style="padding:4px 10px;text-align:left">Producto</th><th style="padding:4px 10px">Pedido (cajas)</th><th style="padding:4px 10px">Stock</th></tr>${filas}</table>
     ${obs?`<p><b>Observaciones:</b> ${esc(obs)}</p>`:''}
     <p style="color:#777;font-size:12px">Aviso automático de Pedidos Sucursales.</p></div>`;
 }
-async function avisarPedidoPorCorreo(items,fecha,obs){
+async function avisarPedidoPorCorreo(items,fecha,obs,per){
   let reglas;
   try{reglas=await get('remitos_correo_config',`patron=eq.${PED_PATRON}&activo=eq.true&select=id`);}catch{return{enviado:false,motivo:'sin-config'};}
   if(!reglas.length)return{enviado:false,motivo:'sin-regla'};
   const asunto=asciiSolo(`Pedido ${asciiSolo(sesion.nombre).slice(0,30)} para ${fecha.split('-').reverse().slice(0,2).join('/')}`).slice(0,70);
-  const res=await fetch(`${SB}/functions/v1/${CORREO_FUNCION}`,{method:'POST',headers:H,body:JSON.stringify({regla_id:reglas[0].id,asunto,html:correoPedidoHtml(items,fechaPedidoLabel(fecha),obs),adjuntos:[]})});
+  const res=await fetch(`${SB}/functions/v1/${CORREO_FUNCION}`,{method:'POST',headers:H,body:JSON.stringify({regla_id:reglas[0].id,asunto,html:correoPedidoHtml(items,fechaPedidoLabel(fecha),obs,per),adjuntos:[]})});
   let j=null;try{j=await res.json();}catch{}
   if(!res.ok||!j||j.ok===false)throw new Error((j&&(j.error||j.message))||('Error HTTP '+res.status));
   return{enviado:true};
@@ -485,23 +739,35 @@ async function enviarPedido(){
     msgEl.style.display='block';
     return;
   }
-  const sinStock=productosHabilitados.filter(p=>sugerenciaDe(p).cap!=null&&num(est.stock[p.id])==null).length;
+  const sinStock=productosHabilitados.filter(p=>sugerenciaDe(p).obj!=null&&num(est.stock[p.id])==null).length;
   if(sinStock&&!confirm(`Hay ${sinStock} producto${sinStock>1?'s':''} sin stock cargado (no se les sugirió pedido). ¿Enviar el pedido igual?`))return;
   const fecha=document.getElementById('fecha-entrega').value;
   if(!fecha||fecha<fechaPedido()){msgEl.innerHTML='<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Elegí la fecha de entrega (desde mañana en adelante).</div>';msgEl.style.display='block';document.getElementById('fecha-entrega').focus();return;}
-  if(!confirm(`¿Confirmás que querés recibir este pedido el ${fechaPedidoLabel(fecha)}?`))return;
+  const pDesde=document.getElementById('per-desde').value||null;
+  const pHasta=document.getElementById('per-hasta').value||null;
+  if(pDesde&&pHasta&&pHasta<pDesde){msgEl.innerHTML='<div class="alert alert-err"><i class="ti ti-alert-circle"></i> El período está al revés: el "hasta" no puede ser anterior al "desde".</div>';msgEl.style.display='block';return;}
+  if(cfg.metodo==='proyeccion'&&(!pDesde||!pHasta)){msgEl.innerHTML='<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Estás calculando por proyección: elegí desde y hasta cuándo tiene que alcanzar el pedido.</div>';msgEl.style.display='block';document.getElementById('per-hasta').focus();return;}
+  const pr=proyeccionPeriodo();
+  const txtPer=(pDesde&&pHasta)?` y que tiene que alcanzar del ${fechaCorta(pDesde)} al ${fechaCorta(pHasta)}`:'';
+  if(!confirm(`¿Confirmás que querés recibir este pedido el ${fechaPedidoLabel(fecha)}${txtPer}?`))return;
   const btn=document.getElementById('btn-enviar');
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Enviando...';
   const obs=document.getElementById('observaciones').value.trim();
+  const base={
+    sucursal_id:sesion.id,
+    fecha,
+    items,
+    observaciones:obs||null,
+    estado:'pendiente',
+    created_at:new Date().toISOString()
+  };
   try{
-    await ins('pedidos_sucursal',{
-      sucursal_id:sesion.id,
-      fecha,
-      items,
-      observaciones:obs||null,
-      estado:'pendiente',
-      created_at:new Date().toISOString()
-    });
+    // Los datos del período se guardan si la tabla ya tiene esas columnas; si no, se manda el pedido igual.
+    try{
+      await ins('pedidos_sucursal',{...base,periodo_desde:pDesde,periodo_hasta:pHasta,proyeccion:pr.total,metodo:cfg.metodo});
+    }catch(e1){
+      await ins('pedidos_sucursal',base);
+    }
   }catch(e){
     msgEl.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> No pude enviar el pedido. ${esc(e.message)}</div>`;
     msgEl.style.display='block';
@@ -510,7 +776,7 @@ async function enviarPedido(){
   }
   // El pedido ya está cargado en SOPE; el correo es un aviso aparte y si falla no cambia nada del pedido.
   let nota='';
-  try{await avisarPedidoPorCorreo(items,fecha,obs);}
+  try{await avisarPedidoPorCorreo(items,fecha,obs,{desde:pDesde,hasta:pHasta,total:pr.total});}
   catch(e){nota=' (No se pudo mandar el aviso por correo a fábrica; el pedido quedó cargado igual.)';}
   msgEl.innerHTML=`<div class="alert alert-ok"><i class="ti ti-check"></i> Pedido enviado para el ${esc(fechaPedidoLabel(fecha))}.${nota} Si te equivocaste, mandá un pedido nuevo y avisá a fábrica -- cada envío queda como un pedido aparte.</div>`;
   msgEl.style.display='block';
