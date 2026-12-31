@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.482</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.484</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -16117,7 +16117,7 @@ const CDP_SQL_TABLA=`create table if not exists conteo_deposito (
 );
 create index if not exists conteo_deposito_fecha_idx on conteo_deposito (fecha);`;
 const CDP_SQL_RLS='alter table conteo_deposito disable row level security;';
-let cdp={fecha:'',dep:null,rows:{},pend:{},timer:null,puedeGuardar:true,errTabla:'',cargado:false};
+let cdp={fecha:'',dep:null,rows:{},pend:{},timer:null,puedeGuardar:true,errTabla:'',cargado:false,ultFecha:''};
 function cdpKey(depId,mpId){return depId+'|'+mpId;}
 function cdpFmt(n){return n==null?'':String(n).replace('.',',');}
 function cdpNombre(m){const p=prodPorMp(m);return p?p.nombre:(m.nombre||m.sigla||'');}
@@ -16166,6 +16166,11 @@ async function renderCargaDeposito(){
       rows.forEach(r=>{cdp.rows[cdpKey(r.deposito_id,r.mp_id)]=r;});
     }catch(e){cdp.puedeGuardar=false;cdp.errTabla=String((e&&e.message)||e);}
     cdp.cargado=true;
+    // v4.484: si la fecha elegida no tiene nada cargado, se busca la última carga anterior para ofrecerla (sin tocar los datos).
+    cdp.ultFecha='';
+    if(!cdp.errTabla&&!Object.keys(cdp.rows).length){
+      try{const u=await get('conteo_deposito',`select=fecha&fecha=lt.${fecha}&order=fecha.desc&limit=1`);cdp.ultFecha=(u&&u[0]&&u[0].fecha)||'';}catch{}
+    }
     cdpRender();
   }catch(e){grid.innerHTML=`<div class="alert alert-err"><i class="ti ti-alert-circle"></i> Error: ${remEsc(String((e&&e.message)||e))}</div>`;console.error(e);}
 }
@@ -16204,6 +16209,10 @@ function cdpRender(){
     return h+'</div>';
   };
   let h=cdp.errTabla?cdpBannerSQL():'';
+  if(cdp.ultFecha&&!Object.keys(cdp.rows).length){
+    const fTxt=x=>x.split('-').reverse().join('/');
+    h+=`<div class="alert alert-info" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><i class="ti ti-info-circle"></i> No hay nada cargado el ${fTxt(cdp.fecha)}. La última carga es del ${fTxt(cdp.ultFecha)}. <button class="btn btn-sm btn-primary" onclick="cdpIrAFecha('${cdp.ultFecha}')">Ver la del ${fTxt(cdp.ultFecha)}</button></div>`;
+  }
   st.E.forEach(e=>{
     const ds=deps.filter(d=>d.empresa_id===e.id);
     if(!ds.length)return;
@@ -16216,6 +16225,71 @@ function cdpRender(){
   cdpRenderTabla();
 }
 function cdpSetDeposito(id){cdp.dep=id;cdpRender();}
+function cdpIrAFecha(f){const el=document.getElementById('cdp-fecha');if(el){el.value=f;renderCargaDeposito();}}
+// v4.484: "Quiero imprimir el stock por depósito que cargué; debería aparecerme el botón cuando selecciono el depósito".
+// Imprime lo guardado en ESE depósito para la fecha elegida (solo lectura: no cambia nada de lo cargado). Hoja A4 vertical.
+function cdpFilasDeposito(depId){
+  const ent=cdpEntradas(depId);
+  const filas=[];const vistos=new Set();
+  ent.forEach(m=>{
+    vistos.add(String(m.id));
+    const r=cdp.rows[cdpKey(depId,m.id)];
+    filas.push({codigo:String((r&&r.codigo)||m.codigo||''),producto:(r&&r.producto)||cdpNombre(m),unidad:(r&&r.unidad)||m.unidad||'',cantidad:r&&r.cantidad!=null?Number(r.cantidad):null});
+  });
+  // filas guardadas de productos que ya no están en el maestro: se imprimen igual con lo que quedó guardado
+  Object.values(cdp.rows).forEach(r=>{
+    if(r.deposito_id!==depId||vistos.has(String(r.mp_id)))return;
+    filas.push({codigo:String(r.codigo||''),producto:r.producto||'',unidad:r.unidad||'',cantidad:r.cantidad!=null?Number(r.cantidad):null});
+  });
+  return filas;
+}
+function imprimirCargadoDeposito(depId){
+  const dep=stockConteoDepositos.find(d=>d.id===depId);
+  if(!dep||!cdp.fecha)return;
+  if(cdp.timer)cdpGuardarYa();
+  const todas=cdpFilasDeposito(depId);
+  const filas=todas.filter(f=>f.cantidad!=null);
+  const sinCargar=todas.length-filas.length;
+  const [y,mo,d2]=cdp.fecha.split('-');
+  const fechaTxt=`${d2}/${mo}/${y}`;
+  if(!filas.length){
+    alert(`No hay nada cargado en ${dep.nombre} el ${fechaTxt}.`+(cdp.ultFecha?` La última carga es del ${cdp.ultFecha.split('-').reverse().join('/')}: cambiá la fecha arriba.`:' Cambiá la fecha arriba.'));
+    return;
+  }
+  const emp=(st.E.find(e=>e.id===dep.empresa_id)||{}).nombre||'';
+  const ahora=new Date(),p2=n=>String(n).padStart(2,'0');
+  const impr=`${p2(ahora.getDate())}/${p2(ahora.getMonth()+1)}/${ahora.getFullYear()} ${p2(ahora.getHours())}:${p2(ahora.getMinutes())}`;
+  let tb='';
+  filas.forEach(f=>{tb+=`<tr><td class="cod">${remEsc(f.codigo)}</td><td class="nom">${remEsc(f.producto)}</td><td class="cant">${remEsc(cdpFmt(f.cantidad))}</td><td class="un">${remEsc(f.unidad)}</td></tr>`;});
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Stock ${remEsc(dep.nombre)} — ${fechaTxt}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Arial,sans-serif;padding:10mm;font-size:12pt}
+    h1{font-size:16pt;margin-bottom:3px}
+    .sub{font-size:10.5pt;color:#444;margin-bottom:10px}
+    table{width:100%;border-collapse:collapse}
+    th{text-align:left;padding:5px 6px;font-size:11pt;border-bottom:2px solid #333}
+    td{padding:5px 6px;font-size:12pt;border-bottom:1px solid #ccc;vertical-align:top}
+    td.cod{width:14%;font-family:monospace}
+    td.nom{width:56%}
+    td.cant{width:16%;text-align:right;font-weight:700;border-left:1px solid #ccc}
+    td.un{width:14%;color:#444}
+    th.r{text-align:right}
+    tr{page-break-inside:avoid}
+    thead{display:table-header-group}
+    @media print{@page{size:A4 portrait;margin:10mm}body{padding:0}}
+  </style></head><body>
+    <h1>STOCK — ${remEsc(dep.nombre.toUpperCase())}</h1>
+    <div class="sub">${emp?remEsc(emp)+' · ':''}Fecha de carga: <b>${fechaTxt}</b> · ${filas.length} producto(s) cargado(s)${sinCargar?` · ${sinCargar} sin cargar (no figuran)`:''} · Impreso: ${impr}</div>
+    <table><thead><tr><th>Código Flexxus</th><th>Producto</th><th class="r">Cantidad</th><th>Unidad</th></tr></thead><tbody>${tb}</tbody></table>
+    <script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script>
+  </body></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const w=window.open(url,'_blank');
+  setTimeout(()=>URL.revokeObjectURL(url),15000);
+  if(!w)alert('Habilitá popups para este sitio para imprimir.');
+}
 function cdpRenderTabla(){
   const cont=document.getElementById('cdp-content');
   const dep=stockConteoDepositos.find(d=>d.id===cdp.dep);
@@ -16224,6 +16298,7 @@ function cdpRenderTabla(){
   if(!ent.length){cont.innerHTML='<div class="empty"><i class="ti ti-package-off"></i>Sin productos asignados a este depósito.</div>';return;}
   let h=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><b style="font-size:14px">${remEsc(dep.nombre)}</b><span id="cdp-prog" style="font-size:12px;color:var(--text2)"></span>
     <input type="text" id="cdp-filtro" placeholder="🔍 Buscar por nombre o código..." oninput="cdpFiltrar()" style="flex:1;min-width:200px;max-width:320px;padding:6px 10px;font-size:13px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)"/>
+    <button class="btn btn-sm btn-primary" onclick="imprimirCargadoDeposito('${dep.id}')" title="Imprime lo cargado en este depósito para la fecha elegida"><i class="ti ti-printer"></i> Imprimir lo cargado</button>
     <button class="btn btn-sm" onclick="imprimirDeposito('${dep.id}')"><i class="ti ti-printer"></i> Imprimir hoja en blanco</button></div>
     <div class="stock-card"><div style="overflow-x:auto"><table class="stock-tbl"><thead><tr><th style="text-align:left;width:90px">Código</th><th style="text-align:left">Producto</th><th style="text-align:left;width:80px">Unidad</th><th style="text-align:right;width:130px">Cantidad</th></tr></thead><tbody>`;
   ent.forEach(m=>{
