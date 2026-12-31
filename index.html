@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.484</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.485</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -2285,6 +2285,9 @@ async function renderInformeDiario(){
     }
   });
   if(ef!=='all')items=items.filter(it=>it.empresa_id===ef);
+  // v4.485: un dato guardado por ID se muestra una sola vez aunque el plan tenga dos filas que lo leen.
+  const idsVistos=new Set();
+  items=items.filter(it=>{const idk=rKeyId(it);if(!idk)return true;if(idsVistos.has(idk))return false;idsVistos.add(idk);return true;});
   items.sort((a,b)=>b.cantidad-a.cantidad);
   infDiarioItems=items;
   const empSel=st.E.find(e=>e.id===ef);
@@ -4309,10 +4312,13 @@ async function renderInformeRango(){
     const diIdx=(new Date(fecha+'T00:00:00').getDay()+6)%7;
     const plan=st.P[semKey]||[];
     const real=st.R[semKey]||{};
+    const idsVistosDia=new Set(); // v4.485: un dato guardado por ID se cuenta una sola vez por día
     plan.forEach((r,oi)=>{
       if(ef!=='all'&&r.empresa_id!==ef)return;
       const rv=realDia(real,r,diIdx,oi);
       if(rv>0){
+        const idk=rKeyId(r);
+        if(idk){if(idsVistosDia.has(idk))return;idsVistosDia.add(idk);}
         const mp=mpParaProducto(r);
         const codigo=(mp&&mp.codigo)?mp.codigo:codigoParaProducto(r);
         const alias=(mp&&(mp.alias||mp.nombre))||r.producto;
@@ -6402,7 +6408,44 @@ function rKey(r){return`${r.empresa_id}||${r.area}||${r.producto}`}
 // depende de que el nombre del producto no cambie nunca.
 function rKeyId(r){
   const cod=codigoParaProducto(r);
-  return cod?`ID:${cod}`:null;
+  if(!cod)return null;
+  // v4.485: si el mismo código está en productos de DOS EMPRESAS distintas en Maestro > Productos (ej.
+  // TAPA CRIOLLA 13 en Joselito/TAPAS y en Planeta/TAPA), solo la empresa del producto dado de alta
+  // primero usa la clave por ID. El de la otra empresa queda con su clave por nombre (rKey), así el
+  // mismo dato no aparece (ni se suma) dos veces. Repetidos dentro de una misma empresa no se tocan.
+  if(!esDuenioDelCodigo(r,cod))return null;
+  return `ID:${cod}`;
+}
+// Código de un producto de Maestro > Productos, con la misma prioridad que codigoParaProducto.
+function codigoDeProductoMaestro(p){
+  if(p.mp_id){const m=mpData.find(x=>x.id===p.mp_id);if(m&&m.codigo)return m.codigo;}
+  if(p.codigo_articulo)return p.codigo_articulo;
+  const m=mpData.find(x=>normTxt(x.nombre)===normTxt(p.nombre));
+  return m&&m.codigo?m.codigo:null;
+}
+let _duenioCod={pr:null,prLen:-1,mp:null,mpLen:-1,map:null};
+// Mapa código -> empresa "dueña" (la del producto creado primero), solo para códigos que están en
+// productos de más de una empresa en Maestro > Productos.
+function mapaDuenioCodigo(){
+  const c=_duenioCod;
+  if(c.map&&c.pr===st.Pr&&c.prLen===st.Pr.length&&c.mp===mpData&&c.mpLen===mpData.length)return c.map;
+  const porCod={};
+  st.Pr.forEach(p=>{const cod=codigoDeProductoMaestro(p);if(cod)(porCod[cod]=porCod[cod]||[]).push(p);});
+  const map={};
+  Object.entries(porCod).forEach(([cod,ps])=>{
+    if(new Set(ps.map(p=>p.empresa_id)).size<2)return;
+    ps.sort((a,b)=>String(a.created_at||'9999').localeCompare(String(b.created_at||'9999'))||String(a.id).localeCompare(String(b.id)));
+    map[cod]=ps[0].empresa_id;
+  });
+  _duenioCod={pr:st.Pr,prLen:st.Pr.length,mp:mpData,mpLen:mpData.length,map};
+  return map;
+}
+function esDuenioDelCodigo(r,cod){
+  const empDuenia=mapaDuenioCodigo()[cod];
+  if(!empDuenia||r.empresa_id===empDuenia)return true;
+  // Solo pierde la clave por ID una fila cuyo producto de la otra empresa está en Maestro con ese código.
+  const prod=st.Pr.find(p=>p.nombre===r.producto&&p.empresa_id===r.empresa_id);
+  return !(prod&&codigoDeProductoMaestro(prod)===cod);
 }
 // Lee el array de 7 días de Producción Real combinando, día por día, la clave nueva por ID, la clave
 // vieja por nombre (rKey) y el índice numérico legacy (oi) — así los datos cargados antes de este
