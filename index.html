@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.481</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.482</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -26474,14 +26474,34 @@ function showPlanTab(t){
 // v4.453: relleno CALIENTE = día anterior (lunes → sábado); relleno FRÍO = el día de cierre; mes = el en curso.
 function qrpFechaDefault(){
   const h=new Date();const r=new Date(h);r.setDate(h.getDate()-(h.getDay()===1?2:1));
-  return {dc:h.getDate(),drC:r.getDate(),mes:h.getMonth()+1};
+  return {dc:h.getDate(),drC:r.getDate(),mes:h.getMonth()+1,dia:qrpHoyKey()};
 }
+// v4.482: las fechas (las de arriba y las cambiadas a mano en cada fila) valen solo para el día en que se cargaron.
+// Si la página quedó abierta de un día para otro, al volver a la pestaña, al imprimir o cada minuto vuelven solas a los valores del día en curso.
+// El mes es el del día de cierre (hoy): el 1/1 con relleno caliente del 31/12 sale 31-1-1.
+function qrpHoyKey(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function qrpAlDia(){
+  if(qrp.g&&qrp.g.dia===qrpHoyKey())return false;
+  const habia=!!qrp.g;
+  qrp.g=qrpFechaDefault();
+  Object.values(qrp.q).forEach(o=>{if(o){delete o.dr;delete o.dc;delete o.mes;}});
+  return habia;
+}
+function qrpRevisarDia(){
+  if(!qrpAlDia())return;
+  const v=id=>{const el=document.getElementById(id);return el&&el.style.display!=='none'&&el.offsetParent!==null;};
+  if(v('plan-sub-qr'))qrpRender();
+  if(v('plan-sub-qrb'))qrbRender();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)qrpRevisarDia();});
+window.addEventListener('focus',qrpRevisarDia);
+setInterval(qrpRevisarDia,60000);
 // Áreas de Planeta que se imprimen, en este orden, y con qué presentación va el QR (unidad o caja).
 const QRP_AREAS=[['PLANETA','unidad'],['BURRITOS','caja'],['HOJALDRE 13','unidad'],['CRIOLLO 13','unidad'],['PIZZETA','caja'],['T&C 15','unidad']];
 async function qrpInit(){
   const el=document.getElementById('plan-sub-qr');if(!el)return;
   try{if(!mpData.length)await loadMateriasPrimas();}catch(e){}
-  if(!qrp.g)qrp.g=qrpFechaDefault();
+  qrpAlDia();
   const pl=st.E.find(e=>/PLANETA/.test(normTxt(e.nombre)));qrp.emp=pl?pl.id:(st.E[0]?st.E[0].id:null);
   try{const a=JSON.parse(localStorage.getItem('qrp_aj')||'null');if(a&&!qrp.listo){qrp.aj.x=+a.x||0;qrp.aj.y=+a.y||0;}}catch(e){}
   try{const g=JSON.parse(localStorage.getItem('qrp_geo451')||'null');if(g&&!qrp.listo)Object.keys(QRP_GEO0).forEach(k=>{if(+g[k]>0)qrp.geo[k]=+g[k];});}catch(e){}
@@ -26591,7 +26611,7 @@ function qrpRender(){
   qrpResumen();qrpFiltrar();
 }
 function qrpSetG(c,v){const n=parseInt(v);if(!(n>0))return;qrp.g[c]=n;qrpRefrescarPlaceholders();}
-function qrpResetG(){qrp.g=qrpFechaDefault();qrpRender();}
+function qrpResetG(){qrp.g=qrpFechaDefault();Object.values(qrp.q).forEach(o=>{if(o){delete o.dr;delete o.dc;delete o.mes;}});qrpRender();}
 function qrpSetAj(c,v){qrp.aj[c]=parseFloat(v)||0;try{localStorage.setItem('qrp_aj',JSON.stringify(qrp.aj));}catch(e){}}
 function qrpSetGeo(c,v){const n=parseFloat(v);if(!(n>0))return;qrp.geo[c]=n;try{localStorage.setItem('qrp_geo451',JSON.stringify(qrp.geo));}catch(e){}qrpResumen();}
 function qrpResetGeo(){qrp.geo=Object.assign({},QRP_GEO0);try{localStorage.removeItem('qrp_geo451');}catch(e){}qrpRender();}
@@ -26632,6 +26652,7 @@ function qrpQrImg(texto,px){
   });
 }
 async function qrpImprimir(){
+  if(qrpAlDia()){qrpRender();alert('Cambió el día: puse las fechas de hoy. Revisalas y volvé a tocar Imprimir.');return;}
   const grupos=qrpProductos();const lista=[];
   grupos.forEach(({prs,pres})=>prs.forEach(p=>{
     qrpPresDe[p.id]=pres;
@@ -26705,7 +26726,7 @@ const qrb={q:{},filtro:''};
 async function qrbInit(){
   const el=document.getElementById('plan-sub-qrb');if(!el)return;
   try{if(!mpData.length)await loadMateriasPrimas();}catch(e){}
-  if(!qrp.g)qrp.g=qrpFechaDefault();
+  qrpAlDia();
   const pl=st.E.find(e=>/PLANETA/.test(normTxt(e.nombre)));qrp.emp=pl?pl.id:(st.E[0]?st.E[0].id:null);
   try{const a=JSON.parse(localStorage.getItem('qrp_aj')||'null');if(a&&!qrp.listo){qrp.aj.x=+a.x||0;qrp.aj.y=+a.y||0;}}catch(e){}
   try{const g=JSON.parse(localStorage.getItem('qrp_geo451')||'null');if(g&&!qrp.listo)Object.keys(QRP_GEO0).forEach(k=>{if(+g[k]>0)qrp.geo[k]=+g[k];});}catch(e){}
@@ -26834,6 +26855,7 @@ function qrbTexto(mp,tanda,b,n,u){
   return sinTil(mp.codigo)+'|'+sinTil(mp.nombre)+'|T'+tanda+'|B'+b+'/'+n+'|U'+String(u).replace(',','.');
 }
 async function qrbImprimir(){
+  if(qrpAlDia()){qrbRender();alert('Cambió el día: puse las fechas de hoy. Revisalas y volvé a tocar Imprimir.');return;}
   const lista=[];
   for(const g of qrbGrupos())for(const {p,d,f} of g.prs){
     const r=qrbBandejas(p.id,f);
