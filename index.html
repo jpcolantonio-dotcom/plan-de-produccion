@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.492</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.493</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -22312,7 +22312,8 @@ function imprimirRellenos(){
 // Kg: el mismo cálculo de Producción > Rellenos (rellNecCalcular, plan de la semana, redondeado a la tanda). Frío = se elabora el mismo día
 // que se consume. Ingredientes: receta del relleno (st.Rec), escalada a los kg de cada táper (cantidad × kg / tanda de la receta).
 // Configuración guardada en congelado_config id='etq_rellenos' (tabla id/datos jsonb que ya existe; sin SQL nuevo).
-const ETQR_DEF={cap:null,etqAncho:78,etqAlto:103,cols:3,filas:3,mSup:9,mInf:9,mIzq:0,mDer:0,hojaAncho:null,hojaAlto:null,ocultos:{}};
+// v4.493: Juan confirmó hoja A4 y táper de 20 kg como máximo. 3x3 en A4 sin márgenes laterales y 9 mm arriba/abajo = etiquetas de 70 x 93 mm.
+const ETQR_DEF={cap:20,etqAncho:70,etqAlto:93,cols:3,filas:3,mSup:9,mInf:9,mIzq:0,mDer:0,hojaAncho:210,hojaAlto:297,ocultos:{}};
 let etqR={cfg:{...ETQR_DEF,ocultos:{}},cargado:false,dia:null,salteo:0,excluir:{},abiertos:{},medAbierto:false,err:''};
 function etqRAbierto(ix,open){const key=(etqR._keys||[])[ix];if(key==null)return;if(open)etqR.abiertos[key]=true;else delete etqR.abiertos[key];}
 async function etqRCargarCfg(){
@@ -22383,7 +22384,7 @@ function etqRHojaMedidas(){
   const cols=Math.max(1,parseInt(c.cols)||1),filas=Math.max(1,parseInt(c.filas)||1);
   const autoW=num(c.mIzq)+cols*num(c.etqAncho)+num(c.mDer),autoH=num(c.mSup)+filas*num(c.etqAlto)+num(c.mInf);
   return{cols,filas,w:parseFloat(c.hojaAncho)>0?parseFloat(c.hojaAncho):autoW,h:parseFloat(c.hojaAlto)>0?parseFloat(c.hojaAlto):autoH,autoW,autoH,
-    ew:num(c.etqAncho)||78,eh:num(c.etqAlto)||103,ml:num(c.mIzq),mt:num(c.mSup)};
+    ew:num(c.etqAncho)||70,eh:num(c.etqAlto)||93,ml:num(c.mIzq),mt:num(c.mSup)};
 }
 // v4.492: la fecha se elige libre; si es de otra semana, se carga el plan de esa semana (mismo st.w que Planificación y Rellenos, como el selector de Rellenos).
 function etqRLunes(f){const d=new Date(f+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -22459,8 +22460,8 @@ function etqREtiquetaHtml(r,kg,nTap,iTap){
   const ing=etqRIngredientes(r.relNom,r.emp.id,kg),ocu=new Set(etqR.cfg.ocultos[ing.rk]||[]);
   const lista=ing.lista.filter(i=>!ocu.has(normTxt(i.ingrediente)));
   const n=Math.max(lista.length,1);
-  const fs=n<=8?9.5:n<=12?8:n<=16?7:6;
-  const aliasFs=r.alias.length<=3?44:r.alias.length<=6?30:20;
+  const fs=n<=6?9:n<=9?8:n<=12?7:n<=16?6.2:5.5;
+  const aliasFs=r.alias.length<=2?44:r.alias.length<=3?32:r.alias.length<=6?20:14;
   return`<div class="eh"><div class="al" style="font-size:${aliasFs}pt">${remEsc(r.alias)}</div><div class="dt"><div class="lb">Fecha de elaboración</div><div class="vl">${r.fecha}</div><div class="lb">Kg de relleno</div><div class="vl kg">${kg.toLocaleString('es-AR',{maximumFractionDigits:2})}</div></div></div>
   ${nTap>1||r.area?`<div class="ar">${remEsc(r.area||'')}${nTap>1?` · Táper ${iTap} de ${nTap}`:''}</div>`:''}
   <table style="font-size:${fs}pt"><thead><tr><th>Ingredientes</th><th class="c">Cant</th><th class="u">Unidad</th></tr></thead><tbody>${lista.map(i=>{const x=etqRFmtIng(i.q,i.unidad);return`<tr><td>${remEsc(i.ingrediente.toUpperCase())}</td><td class="c">${x.cant}</td><td class="u">${remEsc(x.unidad)}</td></tr>`;}).join('')}</tbody></table>`;
@@ -22481,13 +22482,13 @@ function imprimirEtiquetasRellenos(){
     @page{size:${med.w}mm ${med.h}mm;margin:0}
     .hoja{position:relative;width:${med.w}mm;height:${med.h}mm;overflow:hidden;page-break-after:always;break-after:page}
     .hoja:last-child{page-break-after:auto;break-after:auto}
-    .et{position:absolute;width:${med.ew}mm;height:${med.eh}mm;padding:5mm 4mm 3mm;overflow:hidden}
+    .et{position:absolute;width:${med.ew}mm;height:${med.eh}mm;padding:4mm 3.5mm 2.5mm;overflow:hidden}
     .eh{display:flex;align-items:flex-start;gap:3mm;margin-bottom:2mm}
     .al{flex:1;font-weight:800;line-height:1;padding-top:2mm;word-break:break-word}
-    .dt{width:36mm}.lb{font-size:7.5pt;color:#333}.vl{font-size:12pt;font-weight:600;margin-bottom:1mm}.vl.kg{font-size:15pt;font-weight:800}
+    .dt{width:33mm}.lb{font-size:7.5pt;color:#333}.vl{font-size:12pt;font-weight:600;margin-bottom:1mm}.vl.kg{font-size:15pt;font-weight:800}
     .ar{font-size:7pt;color:#444;margin-bottom:1.5mm}
     table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;border-bottom:.3mm solid #222;padding:0 0 .6mm;font-size:1.15em}
-    td{border-bottom:.2mm solid #777;padding:.7mm 0;vertical-align:top}.c{text-align:right;padding-right:2mm;width:14mm;white-space:nowrap}.u{width:13mm;white-space:nowrap}
+    td{border-bottom:.2mm solid #777;padding:.5mm 0;vertical-align:top}.c{text-align:right;padding-right:1.5mm;width:12mm;white-space:nowrap}.u{width:12mm;white-space:nowrap}
     @media screen{body{background:#ccc}.hoja{background:#fff;margin:10px auto;box-shadow:0 0 4px #888}.et{outline:1px dashed #bbb}}
   </style></head><body>${hojas}<script>window.onload=function(){setTimeout(function(){window.print()},400)};<\/script></body></html>`;
   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
