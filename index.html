@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.493</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.494</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -22410,7 +22410,10 @@ function etqRSet(campo,val){
   else{const v=String(val).trim().replace(',','.');etqR.cfg[campo]=v===''?null:parseFloat(v);etqRGuardarDebounced();}
   renderEtiquetasRellenos();
 }
-function etqRToggle(ix,on){const key=(etqR._keys||[])[ix];if(key==null)return;if(on)delete etqR.excluir[key];else etqR.excluir[key]=true;renderEtiquetasRellenos();}
+// v4.494: "ya por defecto J y PM no se deben imprimir" -- arrancan destildados; se pueden tildar para esa impresión (etqR.excluir guarda el estado elegido: true/false).
+const ETQR_SIN_IMPRIMIR=['J','PM'];
+function etqRIncluido(r){if(etqR.excluir[r.key]!=null)return !etqR.excluir[r.key];return !ETQR_SIN_IMPRIMIR.includes(normTxt(r.alias));}
+function etqRToggle(ix,on){const key=(etqR._keys||[])[ix];if(key==null)return;etqR.excluir[key]=!on;renderEtiquetasRellenos();}
 function etqRToggleIng(ix,on){
   const x=(etqR._ings||[])[ix];if(!x)return;const rk=x.rk,ing=x.ing;
   const l=new Set(etqR.cfg.ocultos[rk]||[]);const k=normTxt(ing);
@@ -22426,7 +22429,7 @@ function renderEtiquetasRellenos(){
   let nEtq=0;etqR._keys=[];etqR._ings=[];
   const filas=rellenos.map(r=>{
     const kix=etqR._keys.push(r.key)-1;
-    const inc=!etqR.excluir[r.key],tap=etqRTapersDe(r);if(inc)nEtq+=tap.length;
+    const inc=etqRIncluido(r),tap=etqRTapersDe(r);if(inc)nEtq+=tap.length;
     const ing=etqRIngredientes(r.relNom,r.emp.id,r.kg),ocu=new Set(c.ocultos[ing.rk]||[]);
     const ingHtml=ing.lista.length?ing.lista.map(i=>`<label style="display:inline-flex;align-items:center;gap:3px;margin:2px 8px 2px 0;font-size:11.5px;${ocu.has(normTxt(i.ingrediente))?'color:var(--text3);text-decoration:line-through':''}"><input type="checkbox" ${ocu.has(normTxt(i.ingrediente))?'':'checked'} onchange="etqRToggleIng(${etqR._ings.push({rk:ing.rk,ing:i.ingrediente})-1},this.checked)"/>${remEsc(i.ingrediente)}</label>`).join(''):'<span style="font-size:11.5px;color:var(--amber)">Sin receta cargada en Recetas: la etiqueta sale sin ingredientes.</span>';
     return`<div style="padding:8px 0;border-bottom:.5px solid var(--border)">
@@ -22470,7 +22473,7 @@ function imprimirEtiquetasRellenos(){
   const {rellenos}=etqRArmar(etqR.dia),med=etqRHojaMedidas(),porHoja=med.cols*med.filas;
   const etqs=[];
   for(let i=0;i<etqR.salteo;i++)etqs.push(null);
-  rellenos.filter(r=>!etqR.excluir[r.key]).forEach(r=>{const t=etqRTapersDe(r);t.forEach((kg,i)=>etqs.push(etqREtiquetaHtml(r,kg,t.length,i+1)));});
+  rellenos.filter(etqRIncluido).forEach(r=>{const t=etqRTapersDe(r);t.forEach((kg,i)=>etqs.push(etqREtiquetaHtml(r,kg,t.length,i+1)));});
   if(!etqs.some(x=>x)){alert('No hay etiquetas para imprimir.');return;}
   let hojas='';
   for(let h=0;h<etqs.length;h+=porHoja){
