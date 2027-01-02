@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.488</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.489</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -21172,6 +21172,13 @@ function pedUjcCaja(prod,mp,itNombre,cajasEmp){
   const sg=String((mp&&(mp.sigla||mp.alias))||'').trim().toUpperCase();const n=normTxt(prod?prod.nombre:itNombre);
   return(sg==='S'||sg==='A'||/\bSIN SAL\b/.test(n)||/\bATUN\b/.test(n))?24:48;
 }
+// v4.488: como pedUjcCaja, pero para un artículo que no es empanada ni burrito (salsas, potes) y no dice "CAJA POR xxU." devuelve 0 (la hoja deja "Caja de" vacío en vez de inventar 48).
+function pedUjcCajaSiSabe(prod,mp,itNombre,cajasEmp){
+  const d=prsUjcDeNombre(mp&&mp.nombre);if(d)return d;
+  const c=prod&&(cajasEmp||[]).find(x=>normTxt(x.producto)===normTxt(prod.nombre));if(c&&Number(c.unidades_por_caja)>0)return Number(c.unidades_por_caja);
+  const n=normTxt((mp&&mp.nombre)||(prod&&prod.nombre)||'');
+  return /^(EMPANADA|BURRITO)/.test(n)?pedUjcCaja(prod,mp,itNombre,cajasEmp):0;
+}
 // v4.487: arma y abre la Hoja de pedido (A4 vertical). La usan Pedidos por web (pedImprimirHoja) y Pedidos por Excel (pedImprimirHojaLocal).
 // o = {para, empNombre, fecha (ISO), obs, items:[{area,areaIdx,orden,codigo,alias,nombre,cant,ujc}], sinNombre}
 // v4.488: "en la hoja de pedido de locales congelados borrá el nombre de Flexxus, dejá solo el alias, sí dejá la caja de cuánto es":
@@ -21181,12 +21188,16 @@ function pedHojaPedidoAbrir(o){
   const fmtF=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(iso||'');};
   const items=[...(o.items||[])].sort((a,b)=>a.areaIdx-b.areaIdx||a.orden-b.orden||a.nombre.localeCompare(b.nombre,'es',{numeric:true}));
   const areas=[];items.forEach(i=>{let g=areas.find(x=>x.area===i.area);if(!g){g={area:i.area,items:[]};areas.push(g);}g.items.push(i);});
-  const nR=items.length+areas.length+3;
+  const nR=items.length+areas.length+3+(items.some(i=>i.bdj)?1:0);
   const rh=Math.max(5.2,Math.min(9,Math.floor(215/nR*10)/10));
   const fs=rh>=7?8.5:rh>=6?8:7.5;
-  const total=Math.round(items.reduce((s,i)=>s+i.cant,0)*1000)/1000;
+  // v4.488: renglones en bandejas (locales refrigerados: Hojaldre 13 va en bandejas): "Caja de" dice "bdj x 24" y el total se separa.
+  const hayBdj=items.some(i=>i.bdj);
+  const total=Math.round(items.filter(i=>!i.bdj).reduce((s,i)=>s+i.cant,0)*1000)/1000;
+  const totalB=Math.round(items.filter(i=>i.bdj).reduce((s,i)=>s+i.cant,0)*1000)/1000;
   const fm=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:2});
-  const filas=areas.map(g=>`<tr class="area"><td colspan="${nCol}">${remEsc(g.area)}</td></tr>`+g.items.map(i=>`<tr><td class="cod">${remEsc(i.codigo)}</td><td class="ali">${remEsc(i.alias)}</td>${sinNom?'':`<td class="nom">${remEsc(i.nombre)}</td>`}<td class="cj">x ${i.ujc}</td><td class="q">${fm(i.cant)}</td><td></td><td></td></tr>`).join('')).join('');
+  const cjTxt=i=>i.ujc?(i.bdj?'bdj x '+i.ujc:'x '+i.ujc):'';
+  const filas=areas.map(g=>`<tr class="area"><td colspan="${nCol}">${remEsc(g.area)}</td></tr>`+g.items.map(i=>`<tr><td class="cod">${remEsc(i.codigo)}</td><td class="ali">${remEsc(i.alias)}</td>${sinNom?'':`<td class="nom">${remEsc(i.nombre)}</td>`}<td class="cj">${cjTxt(i)}</td><td class="q">${fm(i.cant)}</td><td></td><td></td></tr>`).join('')).join('');
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Hoja de pedido - ${remEsc(o.para||'')} ${fmtF(o.fecha)}</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -21218,8 +21229,8 @@ function pedHojaPedidoAbrir(o){
   </div>
   ${o.obs?`<div class="obs"><b>Observaciones del local:</b> ${remEsc(o.obs)}</div>`:''}
   <table><colgroup><col style="width:20mm">${sinNom?'<col style="width:34mm">':'<col style="width:22mm"><col style="width:50mm">'}<col style="width:${sinNom?14:11}mm"><col style="width:${sinNom?19:15}mm"><col style="width:${sinNom?22:17}mm"><col></colgroup><thead>
-    <tr><th>N° Flexxus</th><th>Alias</th>${sinNom?'':'<th>Nombre Flexxus</th>'}<th>Caja<br>de</th><th>Pedido<br>(cajas)</th><th>Cajas<br>entregadas</th><th>Lote</th></tr>
-  </thead><tbody>${filas}<tr class="tot"><td colspan="${nCol-3}" style="text-align:right">TOTAL CAJAS PEDIDAS</td><td class="q">${fm(total)}</td><td></td><td></td></tr></tbody></table>
+    <tr><th>N° Flexxus</th><th>Alias</th>${sinNom?'':'<th>Nombre Flexxus</th>'}<th>Caja<br>de</th><th>Pedido${hayBdj?'':'<br>(cajas)'}</th><th>${hayBdj?'Entregado':'Cajas<br>entregadas'}</th><th>Lote</th></tr>
+  </thead><tbody>${filas}${hayBdj?`<tr class="tot"><td colspan="${nCol-3}" style="text-align:right">TOTAL BANDEJAS PEDIDAS</td><td class="q">${fm(totalB)}</td><td></td><td></td></tr>`:''}${!hayBdj||items.some(i=>!i.bdj)?`<tr class="tot"${hayBdj?' style="border-top:0"':''}><td colspan="${nCol-3}" style="text-align:right">TOTAL CAJAS PEDIDAS</td><td class="q">${fm(total)}</td><td></td><td></td></tr>`:''}</tbody></table>
   <div class="obsbox">Observaciones:</div>
   <script>window.onload=function(){setTimeout(function(){window.print()},350)};<\/script>
   </body></html>`;
@@ -25018,9 +25029,34 @@ async function pedImprimirHojaLocal(local){
     return{
       area:area?area.nombre:'SIN ÁREA',areaIdx:area?st.A.indexOf(area):9999,orden:prod&&prod.orden!=null?prod.orden:9999,
       codigo:(mp&&mp.codigo)||pedCodigoDeKey(k)||'',alias:(mp&&(mp.alias||mp.sigla))||v.a||k,
-      nombre:(mp&&mp.nombre)||v.a||k,cant:Math.round(Number(v.p)*1000)/1000,ujc:pedUjcCaja(prod,mp,v.a||k,cajasEmp)
+      nombre:(mp&&mp.nombre)||v.a||k,cant:Math.round(Number(v.p)*1000)/1000,ujc:pedUjcCajaSiSabe(prod,mp,v.a||k,cajasEmp)
     };
   });
+  pedHojaPedidoAbrir({para:local,empNombre:emp?emp.nombre:'',fecha:ped.fecha,obs:'',items,sinNombre:true});
+}
+// v4.488: "para locales refrigerados tiene que salir una hoja por cada local igual que la de congelados para lo que es Hojaldre 13, Napolitana,
+// Burritos, Pizzetas, Salsas, aparte". Hoja de pedido (mismo formato, sin Nombre Flexxus) de UN local refrigerado, solo con esas áreas
+// (más lo que quedó en "Sin área", para que no se pierda nada). Área = la misma de la pantalla (envAreaDeMp). Hojaldre 13 va en bandejas.
+const PED_HOJA_REF_AREAS=['HOJALDRE 13','NAPOLITANA','BURRITOS','PIZZETA','SALSA'];
+async function pedImprimirHojaRef(local){
+  const ci=ENV_COLS.indexOf(local);
+  if(ci<0){alert('No encontré el local '+local+'.');return;}
+  const grupos=envArmarGrupos(ped.items).filter(g=>g.titulo==='Sin área'||PED_HOJA_REF_AREAS.includes(normTxt(g.titulo)));
+  const emp=prfEmpresaPlaneta()||null;
+  let cajasEmp=[];try{if(emp)cajasEmp=await get('cajas_producto',`empresa_id=eq.${emp.id}`);}catch(e){}
+  const items=[];
+  grupos.forEach(g=>{
+    const ai=ENV_AREAS_ORDEN.indexOf(normTxt(g.titulo));
+    g.idxs.forEach((i,ord)=>{
+      const q=pedPedido(i,ci);if(!(q>0))return;
+      const mp=ped.items[i];
+      const bdj=!mp._extra&&pedEsBandeja(i)&&!PED_CODIGOS_CAJA[String(mp.codigo||'')]&&!/CAJA POR/.test(normTxt(mp.nombre||''));
+      items.push({area:g.titulo==='Sin área'?'SIN ÁREA':g.titulo,areaIdx:g.titulo==='Sin área'?9999:(ai<0?500:ai),orden:ord,
+        codigo:mp._extra?'':String(mp.codigo||''),alias:mp.alias||mp.nombre||'',nombre:mp.nombre||mp.alias||'',
+        cant:Math.round(q*1000)/1000,bdj,ujc:bdj?pedFactor(i):(mp._extra?0:pedUjcCajaSiSabe(null,mp,mp.nombre,cajasEmp))});
+    });
+  });
+  if(!items.length){alert(local+' no pidió nada de Hojaldre 13, Napolitana, Burritos, Pizzetas ni Salsas el '+envFechaFmt(ped.fecha)+'.');return;}
   pedHojaPedidoAbrir({para:local,empNombre:emp?emp.nombre:'',fecha:ped.fecha,obs:'',items,sinNombre:true});
 }
 function pedElegirLocalPend(idx,sel){
@@ -25161,6 +25197,7 @@ function pedRender(){
   <div class="alert alert-info" style="margin-bottom:1rem"><i class="ti ti-info-circle"></i> Subí las planillas de pedido de los locales, todas juntas (elegí varios archivos o arrastralos acá; el nombre del archivo tiene que empezar con el local, ej. DONADO_23-11-2026.xlsm). Cada casillero muestra lo que PIDIÓ el local (empanadas en bandejas, 0,5 = una docena; burritos, pizzetas, zen, salsas, atún y sin sal en cajas). <b>Doble click</b> en un casillero cambia el color: verde (enviado), amarillo (menos), rojo (no se envió). La comparación con lo entregado está en <b>Remitos › Entrega vs pedido</b>.</div>
   ${pedSubTabsHtml()}
   <div style="font-size:12px;color:var(--text2);margin-bottom:10px;${ped.sub==='cong'?'display:none':''}">${hayLocales.length?'Con pedido cargado: <b>'+hayLocales.map(remEsc).join(', ')+'</b>':'Todavía no hay pedidos cargados para esta fecha.'}${ENV_COLS.filter(c=>!hayLocales.includes(c)).length&&hayLocales.length?' · Faltan: '+ENV_COLS.filter(c=>!hayLocales.includes(c)).map(remEsc).join(', '):''}</div>`;
+  if(ped.sub!=='cong'&&hayLocales.length)h+=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--text2)"><span><i class="ti ti-printer"></i> Hoja de pedido por local (Hojaldre 13, Napolitana, Burritos, Pizzetas y Salsas):</span>${hayLocales.map(l=>`<button class="btn btn-xs" data-l="${remEsc(l).replace(/"/g,'&quot;')}" onclick="pedImprimirHojaRef(this.dataset.l)" title="Imprimir la hoja de pedido de ${remEsc(l)} con columna Lote">${remEsc(l)}</button>`).join('')}</div>`;
   if(ped.sub==='cong'){cont.innerHTML=h+pedHtmlCong()+'</div>';return;}
   if(!ped.items.length){
     h+=`<div class="empty"><i class="ti ti-list"></i> La lista de productos está vacía (se arma en "Envío a locales" > Editar productos).</div></div>`;
