@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.491</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.492</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -368,7 +368,6 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
         <button class="btn btn-sm" style="display:none" onclick="copiarRellenosSemanaAnterior()" title="Copiar las cantidades de rellenos de la semana anterior" style="gap:5px"><i class="ti ti-copy"></i> Copiar sem. anterior</button>
       </div>
       <div class="btns">
-        <button class="btn" onclick="abrirEtiquetasRellenos()" title="Etiquetas de rellenos fríos para la Hoja de rellenos (v4.491)"><i class="ti ti-tags"></i> Etiquetas fríos</button>
         <button class="btn btn-pdf" onclick="imprimirRellenos()"><i class="ti ti-file-type-pdf"></i> PDF</button>
       </div>
     </div>
@@ -1888,8 +1887,10 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
     <button class="proy-tab active" id="plantab-planillas" onclick="showPlanTab('planillas')"><i class="ti ti-file-text"></i> Planillas</button>
     <button class="proy-tab" id="plantab-qr" onclick="showPlanTab('qr')"><i class="ti ti-qrcode"></i> Impresión QR / Variedad</button>
     <button class="proy-tab" id="plantab-qrb" onclick="showPlanTab('qrb')"><i class="ti ti-qrcode"></i> QR Bandejas</button>
+    <button class="proy-tab" id="plantab-etqr" onclick="showPlanTab('etqr')"><i class="ti ti-tags"></i> Etiquetas rellenos fríos</button>
   </div>
   <div id="plan-sub-qr" style="display:none"></div>
+  <div id="plan-sub-etqr" style="display:none"></div>
   <div id="plan-sub-qrb" style="display:none"></div>
   <div id="plan-sub-planillas">
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
@@ -22301,6 +22302,7 @@ function imprimirRellenos(){
 }
 
 // ===== v4.491: ETIQUETAS DE RELLENOS FRÍOS ("Hoja de rellenos") =====
+// v4.492: se movió de Producción > Rellenos a Impresión > "Etiquetas rellenos fríos" (pedido de Juan Pablo), con fecha libre.
 // Pedido de Juan Pablo (2/1/2027): "para los rellenos fríos, se generen etiquetas por cada relleno frío... va el nombre del relleno (alias),
 // la cantidad de relleno que se necesita, la fecha del relleno y los ingredientes del relleno; pasando cierta cantidad de peso se divide la
 // cantidad de relleno (capacidad máxima del tapper)... en esta instancia solo poner lo planificado". Hoja "Hoja de rellenos": 9 etiquetas
@@ -22383,17 +22385,27 @@ function etqRHojaMedidas(){
   return{cols,filas,w:parseFloat(c.hojaAncho)>0?parseFloat(c.hojaAncho):autoW,h:parseFloat(c.hojaAlto)>0?parseFloat(c.hojaAlto):autoH,autoW,autoH,
     ew:num(c.etqAncho)||78,eh:num(c.etqAlto)||103,ml:num(c.mIzq),mt:num(c.mSup)};
 }
-async function abrirEtiquetasRellenos(){
-  await etqRCargarCfg();
-  if(etqR.dia==null){
-    const hoy=new Date(hoyLocal()+'T00:00:00'),lun=new Date(st.w+'T00:00:00');
-    const d=Math.round((hoy-lun)/86400000);etqR.dia=(d>=0&&d<=6)?d:0;
+// v4.492: la fecha se elige libre; si es de otra semana, se carga el plan de esa semana (mismo st.w que Planificación y Rellenos, como el selector de Rellenos).
+function etqRLunes(f){const d=new Date(f+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+async function etqRIrAFecha(f){
+  if(!f)return;etqR.fecha=f;
+  const lun=etqRLunes(f);
+  if(lun!==st.w){
+    const el=document.getElementById('plan-sub-etqr');if(el)el.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span> Cargando el plan de esa semana...</div>';
+    st.w=lun;await lp(lun);if(typeof poblarPlanWsel==='function')poblarPlanWsel();
   }
+  etqR.dia=Math.round((new Date(f+'T00:00:00')-new Date(st.w+'T00:00:00'))/86400000);
   renderEtiquetasRellenos();
 }
+async function abrirEtiquetasRellenos(){
+  const el=document.getElementById('plan-sub-etqr');
+  if(el&&!etqR.cargado)el.innerHTML='<div class="empty"><span class="spinner spinner-dark"></span> Cargando...</div>';
+  await etqRCargarCfg();
+  if(!st.w||!(st.Pr||[]).length){if(typeof init==='function')await init();}
+  await etqRIrAFecha(etqR.fecha||hoyLocal());
+}
 function etqRSet(campo,val){
-  if(campo==='dia'){etqR.dia=parseInt(val)||0;}
-  else if(campo==='salteo'){etqR.salteo=Math.max(0,parseInt(val)||0);}
+  if(campo==='salteo'){etqR.salteo=Math.max(0,parseInt(val)||0);}
   else{const v=String(val).trim().replace(',','.');etqR.cfg[campo]=v===''?null:parseFloat(v);etqRGuardarDebounced();}
   renderEtiquetasRellenos();
 }
@@ -22406,12 +22418,10 @@ function etqRToggleIng(ix,on){
   etqRGuardarDebounced();renderEtiquetasRellenos();
 }
 function renderEtiquetasRellenos(){
-  let ov=document.getElementById('modal-etq-rellenos');
-  if(!ov){ov=document.createElement('div');ov.className='modal-overlay';ov.id='modal-etq-rellenos';ov.addEventListener('click',ev=>{if(ev.target===ov)ov.remove();});document.body.appendChild(ov);}
+  const ov=document.getElementById('plan-sub-etqr');if(!ov)return;
   const c=etqR.cfg,{fecha,rellenos}=etqRArmar(etqR.dia),med=etqRHojaMedidas();
   const inp='padding:4px 6px;font-size:12.5px;border:.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text)';
   const f=(campo,lbl,w)=>`<label style="font-size:12px;color:var(--text2);display:flex;flex-direction:column;gap:2px">${lbl}<input type="text" inputmode="decimal" value="${c[campo]!=null?String(c[campo]).replace('.',','):''}" onchange="etqRSet('${campo}',this.value)" style="${inp};width:${w||64}px"/></label>`;
-  const dias=RELL_DIAS.map((d,i)=>{const x=new Date(st.w+'T00:00:00');x.setDate(x.getDate()+i);return`<option value="${i}"${i===etqR.dia?' selected':''}>${d} ${String(x.getDate()).padStart(2,'0')}/${String(x.getMonth()+1).padStart(2,'0')}</option>`;}).join('');
   let nEtq=0;etqR._keys=[];etqR._ings=[];
   const filas=rellenos.map(r=>{
     const kix=etqR._keys.push(r.key)-1;
@@ -22425,11 +22435,11 @@ function renderEtiquetasRellenos(){
       <details ${etqR.abiertos[r.key]?'open':''} ontoggle="etqRAbierto(${kix},this.open)" style="margin:4px 0 0 24px"><summary style="cursor:pointer;font-size:11.5px;color:var(--text2)">Ingredientes que salen en la etiqueta (destildá los que no van)</summary><div style="padding-top:4px">${ingHtml}</div></details></div>`;
   }).join('');
   const noEntraA4=med.w>210.5||med.h>297.5;
-  ov.innerHTML=`<div class="modal" style="width:760px;max-width:96vw;max-height:90vh;overflow-y:auto">
-    <div class="modal-title"><i class="ti ti-tags"></i> Etiquetas de rellenos fríos · Hoja de rellenos</div>
-    <div class="modal-sub">Una etiqueta por táper de cada relleno frío del día, con los kg del plan (Producción &gt; Rellenos, redondeado a la tanda) y los ingredientes de su receta, calculados para los kg de ese táper.</div>
+  ov.innerHTML=`<div class="grid-card" style="padding:14px 16px;max-width:860px">
+    <div style="font-size:15px;font-weight:600"><i class="ti ti-tags"></i> Etiquetas de rellenos fríos · Hoja de rellenos</div>
+    <div style="font-size:12.5px;color:var(--text2);margin-top:2px">Una etiqueta por táper de cada relleno frío del día, con los kg del plan (Producción &gt; Rellenos, redondeado a la tanda) y los ingredientes de su receta, calculados para los kg de ese táper.</div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0">
-      <label style="font-size:12px;color:var(--text2);display:flex;flex-direction:column;gap:2px">Día de elaboración<select onchange="etqRSet('dia',this.value)" style="${inp}">${dias}</select></label>
+      <label style="font-size:12px;color:var(--text2);display:flex;flex-direction:column;gap:2px">Fecha de elaboración<input type="date" value="${etqR.fecha||''}" onchange="etqRIrAFecha(this.value)" style="${inp}"/></label>
       ${f('cap','Capacidad máx. táper (kg)',90)}
       <label style="font-size:12px;color:var(--text2);display:flex;flex-direction:column;gap:2px">Saltear etiquetas<input type="number" min="0" value="${etqR.salteo}" onchange="etqRSet('salteo',this.value)" title="Si la hoja ya tiene etiquetas usadas, cuántas saltear al empezar" style="${inp};width:64px"/></label>
     </div>
@@ -22439,9 +22449,9 @@ function renderEtiquetasRellenos(){
       <div style="font-size:11.5px;color:var(--text2);margin-top:6px">Hoja ${rellNecF1(med.w)} × ${rellNecF1(med.h)} mm${parseFloat(c.hojaAncho)>0||parseFloat(c.hojaAlto)>0?'':' (calculada con márgenes + etiquetas; poné el ancho y alto reales de la hoja si son otros)'} · ${med.cols*med.filas} etiquetas por hoja.${noEntraA4?' <span style="color:var(--amber)">No entra en una A4 (210 × 297 mm).</span>':''}</div>
     </details>
     <div style="font-size:12.5px;font-weight:600;margin-top:6px">Rellenos fríos del ${fecha}</div>
-    ${filas||'<div class="empty" style="padding:14px">No hay rellenos fríos planificados ese día (semana de Producción &gt; Rellenos).</div>'}
+    ${filas||'<div class="empty" style="padding:14px">No hay rellenos fríos planificados ese día en el plan de producción.</div>'}
     <div id="etqr-err" style="font-size:12px;color:var(--red);margin-top:6px">${remEsc(etqR.err||'')}</div>
-    <div class="modal-btns" style="margin-top:14px"><button class="btn" onclick="document.getElementById('modal-etq-rellenos').remove()">Cerrar</button>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px">
       <button class="btn btn-primary" onclick="imprimirEtiquetasRellenos()" ${nEtq?'':'disabled'}><i class="ti ti-printer"></i> Imprimir ${nEtq} etiqueta${nEtq===1?'':'s'}${nEtq?' ('+Math.ceil((nEtq+etqR.salteo)/(med.cols*med.filas))+' hoja'+(Math.ceil((nEtq+etqR.salteo)/(med.cols*med.filas))===1?'':'s')+')':''}</button></div>
   </div>`;
 }
@@ -26860,12 +26870,13 @@ const QRP_GEO0={w:38,h:17,x0:10,y0:13,cols:5,filas:16};
 const qrp={emp:null,q:{},filtro:'',inicio:1,aj:{x:0,y:0},geo:Object.assign({},QRP_GEO0),g:null,listo:false};
 const qrpCap=()=>Math.max(1,(parseInt(qrp.geo.cols)||1)*(parseInt(qrp.geo.filas)||1));
 function showPlanTab(t){
-  ['planillas','qr','qrb'].forEach(id=>{
+  ['planillas','qr','qrb','etqr'].forEach(id=>{
     const el=document.getElementById('plan-sub-'+id);if(el)el.style.display=id===t?'block':'none';
     const b=document.getElementById('plantab-'+id);if(b)b.classList.toggle('active',id===t);
   });
   if(t==='qr')qrpInit();
   if(t==='qrb')qrbInit();
+  if(t==='etqr')abrirEtiquetasRellenos(); // v4.492: "va a ir en la pestaña de impresión"
 }
 // Valores de fecha por defecto, como el Excel: cierre = hoy; relleno = ayer (el lunes, el sábado); mes = el del día de relleno.
 // v4.453: relleno CALIENTE = día anterior (lunes → sábado); relleno FRÍO = el día de cierre; mes = el en curso.
