@@ -294,7 +294,7 @@ header{background:var(--bg);border-bottom:.5px solid var(--border);padding:0 1.5
 <body>
 <div id="etq-print-area"></div>
 <header>
-  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.487</span></div>
+  <div class="logo"><svg class="logo-s" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1a1a6b"/><g transform="translate(32 32) rotate(-18)"><ellipse rx="27" ry="7" fill="none" stroke="#8fa6ff" stroke-width="3.5"/><circle r="14" fill="#f0a030"/><path d="M-27 0a27 7 0 0 0 54 0" fill="none" stroke="#c4d1ff" stroke-width="3.5"/></g></svg><span>SOPE</span><span class="sub">Sistema Online Planeta Empanada</span><span style="font-size:11px;color:var(--text3);margin-left:4px">v4.488</span></div>
   <div style="display:flex;align-items:center;gap:16px">
     <div class="status-label" onclick="reintentarConexion()" style="cursor:pointer" title="Si se quedó colgado en 'Conectando...' o dice 'Sin conexión', tocá acá para reintentar"><span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span></div>
     <div id="acc-chip" style="display:none;font-size:12px;color:var(--text2);border:.5px solid var(--border2);border-radius:999px;padding:3px 10px"></div>
@@ -21161,7 +21161,7 @@ async function pedImprimirHoja(id){
     };
   });
   if(!items.length){alert('Este pedido no tiene productos con cantidad.');return;}
-  pedHojaPedidoAbrir({para:suc?suc.nombre:'',empNombre:emp?emp.nombre:'',fecha:p.fecha,obs:p.observaciones||'',items});
+  pedHojaPedidoAbrir({para:suc?suc.nombre:'',empNombre:emp?emp.nombre:'',fecha:p.fecha,obs:p.observaciones||'',items,sinNombre:!!(suc&&suc.tipo==='congelado')});
 }
 
 // v4.487: unidades por caja de un renglón de la Hoja de pedido: primero lo que dice el código de Flexxus ("CAJA POR 48U." en el nombre),
@@ -21173,8 +21173,11 @@ function pedUjcCaja(prod,mp,itNombre,cajasEmp){
   return(sg==='S'||sg==='A'||/\bSIN SAL\b/.test(n)||/\bATUN\b/.test(n))?24:48;
 }
 // v4.487: arma y abre la Hoja de pedido (A4 vertical). La usan Pedidos por web (pedImprimirHoja) y Pedidos por Excel (pedImprimirHojaLocal).
-// o = {para, empNombre, fecha (ISO), obs, items:[{area,areaIdx,orden,codigo,alias,nombre,cant,ujc}]}
+// o = {para, empNombre, fecha (ISO), obs, items:[{area,areaIdx,orden,codigo,alias,nombre,cant,ujc}], sinNombre}
+// v4.488: "en la hoja de pedido de locales congelados borrá el nombre de Flexxus, dejá solo el alias, sí dejá la caja de cuánto es":
+// con sinNombre (locales de congelado, por Excel o por web) no sale la columna Nombre Flexxus; el alias queda más ancho.
 function pedHojaPedidoAbrir(o){
+  const sinNom=!!o.sinNombre;const nCol=sinNom?6:7;
   const fmtF=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(iso||'');};
   const items=[...(o.items||[])].sort((a,b)=>a.areaIdx-b.areaIdx||a.orden-b.orden||a.nombre.localeCompare(b.nombre,'es',{numeric:true}));
   const areas=[];items.forEach(i=>{let g=areas.find(x=>x.area===i.area);if(!g){g={area:i.area,items:[]};areas.push(g);}g.items.push(i);});
@@ -21183,7 +21186,7 @@ function pedHojaPedidoAbrir(o){
   const fs=rh>=7?8.5:rh>=6?8:7.5;
   const total=Math.round(items.reduce((s,i)=>s+i.cant,0)*1000)/1000;
   const fm=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:2});
-  const filas=areas.map(g=>`<tr class="area"><td colspan="7">${remEsc(g.area)}</td></tr>`+g.items.map(i=>`<tr><td class="cod">${remEsc(i.codigo)}</td><td class="ali">${remEsc(i.alias)}</td><td class="nom">${remEsc(i.nombre)}</td><td class="cj">x ${i.ujc}</td><td class="q">${fm(i.cant)}</td><td></td><td></td></tr>`).join('')).join('');
+  const filas=areas.map(g=>`<tr class="area"><td colspan="${nCol}">${remEsc(g.area)}</td></tr>`+g.items.map(i=>`<tr><td class="cod">${remEsc(i.codigo)}</td><td class="ali">${remEsc(i.alias)}</td>${sinNom?'':`<td class="nom">${remEsc(i.nombre)}</td>`}<td class="cj">x ${i.ujc}</td><td class="q">${fm(i.cant)}</td><td></td><td></td></tr>`).join('')).join('');
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>Hoja de pedido - ${remEsc(o.para||'')} ${fmtF(o.fecha)}</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -21214,9 +21217,9 @@ function pedHojaPedidoAbrir(o){
     <div>Hora de fin: <span class="blank" style="width:16mm"></span></div>
   </div>
   ${o.obs?`<div class="obs"><b>Observaciones del local:</b> ${remEsc(o.obs)}</div>`:''}
-  <table><colgroup><col style="width:20mm"><col style="width:22mm"><col style="width:50mm"><col style="width:11mm"><col style="width:15mm"><col style="width:17mm"><col></colgroup><thead>
-    <tr><th>N° Flexxus</th><th>Alias</th><th>Nombre Flexxus</th><th>Caja<br>de</th><th>Pedido<br>(cajas)</th><th>Cajas<br>entregadas</th><th>Lote</th></tr>
-  </thead><tbody>${filas}<tr class="tot"><td colspan="4" style="text-align:right">TOTAL CAJAS PEDIDAS</td><td class="q">${fm(total)}</td><td></td><td></td></tr></tbody></table>
+  <table><colgroup><col style="width:20mm">${sinNom?'<col style="width:34mm">':'<col style="width:22mm"><col style="width:50mm">'}<col style="width:${sinNom?14:11}mm"><col style="width:${sinNom?19:15}mm"><col style="width:${sinNom?22:17}mm"><col></colgroup><thead>
+    <tr><th>N° Flexxus</th><th>Alias</th>${sinNom?'':'<th>Nombre Flexxus</th>'}<th>Caja<br>de</th><th>Pedido<br>(cajas)</th><th>Cajas<br>entregadas</th><th>Lote</th></tr>
+  </thead><tbody>${filas}<tr class="tot"><td colspan="${nCol-3}" style="text-align:right">TOTAL CAJAS PEDIDAS</td><td class="q">${fm(total)}</td><td></td><td></td></tr></tbody></table>
   <div class="obsbox">Observaciones:</div>
   <script>window.onload=function(){setTimeout(function(){window.print()},350)};<\/script>
   </body></html>`;
@@ -25018,7 +25021,7 @@ async function pedImprimirHojaLocal(local){
       nombre:(mp&&mp.nombre)||v.a||k,cant:Math.round(Number(v.p)*1000)/1000,ujc:pedUjcCaja(prod,mp,v.a||k,cajasEmp)
     };
   });
-  pedHojaPedidoAbrir({para:local,empNombre:emp?emp.nombre:'',fecha:ped.fecha,obs:'',items});
+  pedHojaPedidoAbrir({para:local,empNombre:emp?emp.nombre:'',fecha:ped.fecha,obs:'',items,sinNombre:true});
 }
 function pedElegirLocalPend(idx,sel){
   let v=sel.value;
